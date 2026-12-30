@@ -13,6 +13,9 @@ import { BRAND } from '../config/brand';
 
 const EMPTY_FILTERS = {
   q: '',
+  locationLabel: '',
+  locationLat: null,
+  locationLng: null,
   gender: 'all',
   district: 'all',
   university: '',
@@ -30,7 +33,7 @@ const EMPTY_FILTERS = {
 };
 
 export default function ExplorePage() {
-  const { state, currentUser, openAuthModal, autoLocationEnabled, userLocation } = useApp();
+  const { state, aiProperties, currentUser, openAuthModal, autoLocationEnabled, userLocation } = useApp();
   const [searchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState('list');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -55,7 +58,9 @@ export default function ExplorePage() {
   useEffect(() => {
     const lat = parseFloat(searchParams.get('lat'));
     const lng = parseFloat(searchParams.get('lng'));
-    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+    if (filters.locationLat != null && filters.locationLng != null) {
+      setMapCenter({ lat: filters.locationLat, lng: filters.locationLng });
+    } else if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
       setMapCenter({ lat, lng });
     } else if (filters.university) {
       const uni = UNIVERSITIES.find((u) => u.id === filters.university);
@@ -63,7 +68,7 @@ export default function ExplorePage() {
     } else if (autoLocationEnabled && userLocation) {
       setMapCenter({ lat: userLocation.lat, lng: userLocation.lng });
     }
-  }, [searchParams, filters.university, autoLocationEnabled, userLocation]);
+  }, [searchParams, filters.university, filters.locationLat, filters.locationLng, autoLocationEnabled, userLocation]);
 
   const updateFilters = (patch) => setFilters((prev) => ({ ...prev, ...patch }));
   const resetFilters = () => {
@@ -72,7 +77,10 @@ export default function ExplorePage() {
   };
 
   const results = useMemo(() => {
-    const approved = state.properties.filter((p) => p.approvalStatus === 'approved');
+    const approved = [
+      ...state.properties.filter((p) => p.approvalStatus === 'approved'),
+      ...(aiProperties || []),
+    ];
     const q = filters.q.trim().toLowerCase();
 
     const withDist = approved.map((p) => ({

@@ -50,6 +50,7 @@ export default function PropertyDetailPage() {
   const navigate = useNavigate();
   const {
     state,
+    aiProperties,
     currentUser,
     userFavourites,
     userFollowing,
@@ -70,8 +71,10 @@ export default function PropertyDetailPage() {
   } = useApp();
 
   const property = useMemo(
-    () => state.properties.find((p) => p.slug === slug || p.id === slug),
-    [state.properties, slug]
+    () =>
+      state.properties.find((p) => p.slug === slug || p.id === slug) ||
+      aiProperties.find((p) => p.slug === slug || p.id === slug),
+    [state.properties, aiProperties, slug]
   );
 
   const [activeImage, setActiveImage] = useState(0);

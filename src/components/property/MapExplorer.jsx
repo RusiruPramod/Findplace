@@ -161,8 +161,8 @@ function FreeOpenStreetMap({
       interactive: false,
     }).addTo(layer);
 
-    // University landmark chips
-    UNIVERSITIES.filter((u) => u.district === 'Colombo').forEach((u) => {
+    // University landmark chips across Sri Lanka
+    UNIVERSITIES.forEach((u) => {
       const uniIcon = L.divIcon({
         className: 'findplace-uni-pin',
         html: `<div style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.95);border:1px solid #cbd5e1;border-radius:9999px;padding:2px 8px;font-size:10px;font-weight:700;color:#1e293b;box-shadow:0 2px 6px rgba(15,23,42,0.12);">🎓 ${u.shortName}</div>`,

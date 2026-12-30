@@ -8,6 +8,7 @@ import {
 } from '../../data/facilities';
 import { SRI_LANKA_DISTRICTS, UNIVERSITIES } from '../../data/locations';
 import { useApp } from '../../context/AppContext';
+import SriLankaLocationSelect from './SriLankaLocationSelect';
 
 export default function FilterPanel({ filters, onChange, onReset }) {
   const { autoLocationEnabled, userLocation, locatingUser, toggleAutoLocation } = useApp();
@@ -88,6 +89,33 @@ export default function FilterPanel({ filters, onChange, onReset }) {
             />
           </button>
         </div>
+      </div>
+
+      {/* Searchable Sri Lanka Town / Location Select */}
+      <div>
+        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+          Sri Lanka Location / Town
+        </label>
+        <SriLankaLocationSelect
+          value={filters.locationLabel || ''}
+          placeholder="All Sri Lanka (Galle, Matara, Kandy...)"
+          onSelect={(loc) =>
+            onChange({
+              locationLabel: loc.name,
+              locationLat: loc.lat,
+              locationLng: loc.lng,
+              district: 'all',
+              sort: 'nearby',
+            })
+          }
+          onClear={() =>
+            onChange({
+              locationLabel: '',
+              locationLat: null,
+              locationLng: null,
+            })
+          }
+        />
       </div>
 
       {/* District */}

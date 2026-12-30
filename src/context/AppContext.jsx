@@ -51,6 +51,16 @@ export function AppProvider({ children }) {
   });
   const [userLocation, setUserLocation] = useState(null);
   const [locatingUser, setLocatingUser] = useState(false);
+  const [aiProperties, setAiProperties] = useState([]);
+
+  const addDiscoveredProperties = useCallback((items) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    setAiProperties((prev) => {
+      const map = new Map(prev.map((p) => [p.id, p]));
+      items.forEach((item) => map.set(item.id, item));
+      return Array.from(map.values());
+    });
+  }, []);
 
   useEffect(() => {
     saveLocalState(state);
@@ -1145,6 +1155,8 @@ export function AppProvider({ children }) {
     locatingUser,
     toggleAutoLocation,
     detectUserLocation,
+    aiProperties,
+    addDiscoveredProperties,
     toast,
     showToast,
     authModalOpen,

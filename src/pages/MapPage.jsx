@@ -1,44 +1,76 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { GraduationCap, LocateFixed, Navigation } from 'lucide-react';
+import { LocateFixed, Navigation } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BRAND } from '../config/brand';
-import { UNIVERSITIES } from '../data/locations';
 import { haversineDistanceKm } from '../services/geo';
+import { findBoardingPlacesWithGemini, isGeminiConfigured } from '../services/geminiPlaces';
 import MapExplorer from '../components/property/MapExplorer';
 import LocationPromptModal from '../components/property/LocationPromptModal';
+import SriLankaLocationSelect from '../components/property/SriLankaLocationSelect';
 import PropertyCard from '../components/property/PropertyCard';
 
 export default function MapPage() {
-  const { state, autoLocationEnabled, userLocation, locatingUser } = useApp();
+  const { state, aiProperties, addDiscoveredProperties, autoLocationEnabled, userLocation, locatingUser } = useApp();
   const [center, setCenter] = useState(BRAND.defaultCenter);
+  const [selectedLabel, setSelectedLabel] = useState('');
   const [gender, setGender] = useState('all');
-  const [selectedId, setSelectedId] = useState('prop-1');
+  const [selectedId, setSelectedId] = useState(null);
   const [locModalOpen, setLocModalOpen] = useState(false);
   const [locModalMode, setLocModalMode] = useState('picker');
+  const [searchingAi, setSearchingAi] = useState(false);
 
   useEffect(() => {
     if (autoLocationEnabled && userLocation) {
       setCenter({ lat: userLocation.lat, lng: userLocation.lng });
+      setSelectedLabel(userLocation.label || 'Your location');
     }
   }, [autoLocationEnabled, userLocation]);
 
   const items = useMemo(() => {
-    return state.properties
-      .filter((p) => p.approvalStatus === 'approved' && (gender === 'all' || p.gender === gender))
+    const merged = [...state.properties.filter((p) => p.approvalStatus === 'approved'), ...aiProperties];
+    const map = new Map();
+    merged.forEach((p) => map.set(p.id, p));
+    return Array.from(map.values())
+      .filter((p) => gender === 'all' || p.gender === gender)
       .map((p) => ({ ...p, distanceKm: haversineDistanceKm(center.lat, center.lng, p.lat, p.lng) }))
       .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
-  }, [state.properties, center, gender]);
+  }, [state.properties, aiProperties, center, gender]);
 
   const selectedProp = items.find((p) => p.id === selectedId) || items[0] || null;
 
+  const handleSelectTown = async (loc) => {
+    setCenter({ lat: loc.lat, lng: loc.lng });
+    setSelectedLabel(loc.name);
+    if (isGeminiConfigured) {
+      setSearchingAi(true);
+      const res = await findBoardingPlacesWithGemini(loc.name, { lat: loc.lat, lng: loc.lng });
+      if (res.items.length > 0) addDiscoveredProperties(res.items);
+      setSearchingAi(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 pb-24 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Map Explorer</h1>
-          <p className="text-sm text-slate-500">Pick a university or tap a price pin to preview nearby boardings.</p>
+          <h1 className="text-2xl font-extrabold text-slate-900">Sri Lanka Map Explorer</h1>
+          <p className="text-sm text-slate-500">
+            Search any Sri Lankan town (Galle, Matara, Kandy, Colombo, etc.) or tap a price pin.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="w-64">
+            <SriLankaLocationSelect
+              value={selectedLabel}
+              placeholder="Jump to town in Sri Lanka..."
+              allowAllOption={false}
+              onSelect={handleSelectTown}
+              onClear={() => {
+                setSelectedLabel('');
+                setCenter(BRAND.defaultCenter);
+              }}
+            />
+          </div>
           {['all', 'male', 'female', 'both'].map((g) => (
             <button
               key={g}
@@ -76,19 +108,11 @@ export default function MapPage() {
         </div>
       </div>
 
-      {/* University Quick Jump */}
-      <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
-        {UNIVERSITIES.filter((u) => u.district === 'Colombo').map((u) => (
-          <button
-            key={u.id}
-            onClick={() => setCenter({ lat: u.lat, lng: u.lng })}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
-          >
-            <GraduationCap className="h-3.5 w-3.5 text-brand-600" />
-            {u.shortName}
-          </button>
-        ))}
-      </div>
+      {searchingAi && (
+        <p className="mt-3 text-xs font-semibold text-brand-600">
+          Searching Google via Gemini AI for boarding places near {selectedLabel}...
+        </p>
+      )}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-8">
@@ -125,7 +149,7 @@ export default function MapPage() {
         onClose={() => setLocModalOpen(false)}
         mode={locModalMode}
         destination={selectedProp}
-        onSelectLocation={(loc) => setCenter({ lat: loc.lat, lng: loc.lng })}
+        onSelectLocation={(loc) => handleSelectTown({ ...loc, name: loc.label })}
       />
     </div>
   );

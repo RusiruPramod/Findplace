@@ -1,7 +1,6 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  GraduationCap,
   MapPin,
   ShieldCheck,
   Search,
@@ -17,15 +16,17 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BRAND } from '../config/brand';
-import { UNIVERSITIES, COLOMBO_CITIES, SRI_LANKA_DISTRICTS } from '../data/locations';
+import { SRI_LANKA_DISTRICTS } from '../data/locations';
 import { haversineDistanceKm } from '../services/geo';
+import { findBoardingPlacesWithGemini, isGeminiConfigured } from '../services/geminiPlaces';
 import SearchBar from '../components/property/SearchBar';
 import PropertyCard from '../components/property/PropertyCard';
 import MapExplorer from '../components/property/MapExplorer';
 import LocationPromptModal from '../components/property/LocationPromptModal';
+import SriLankaLocationSelect from '../components/property/SriLankaLocationSelect';
 
 export default function HomePage() {
-  const { state, t, userLocation } = useApp();
+  const { state, t, userLocation, aiProperties, addDiscoveredProperties, showToast } = useApp();
   const timerRef = useRef(null);
 
   useEffect(() => {
@@ -42,11 +43,14 @@ export default function HomePage() {
   const [hasSearched, setHasSearched] = useState(false);
   const [genderFilter, setGenderFilter] = useState('all');
   const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [aiStatus, setAiStatus] = useState('');
 
-  const approvedProperties = useMemo(
-    () => state.properties.filter((p) => p.approvalStatus === 'approved'),
-    [state.properties]
-  );
+  const approvedProperties = useMemo(() => {
+    const merged = [...state.properties.filter((p) => p.approvalStatus === 'approved'), ...aiProperties];
+    const map = new Map();
+    merged.forEach((p) => map.set(p.id, p));
+    return Array.from(map.values());
+  }, [state.properties, aiProperties]);
 
   const fetchedResults = useMemo(() => {
     if (!hasSearched) return [];
@@ -56,20 +60,36 @@ export default function HomePage() {
         ...p,
         distanceKm: haversineDistanceKm(mapCenter.lat, mapCenter.lng, p.lat, p.lng),
       }))
+      .filter((p) => p.distanceKm == null || p.distanceKm <= 35)
       .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
   }, [approvedProperties, hasSearched, mapCenter, genderFilter]);
 
-  const triggerMapSearch = (center, label = 'Selected location') => {
+  const triggerMapSearch = async (center, label = 'Selected location') => {
     if (timerRef.current) clearTimeout(timerRef.current);
     setMapCenter({ lat: center.lat, lng: center.lng });
     setActiveLabel(label);
     setSelectedMapId(null);
     setHasSearched(false);
     setIsSearching(true);
-    timerRef.current = setTimeout(() => {
+    setAiStatus('');
+
+    if (isGeminiConfigured) {
+      setAiStatus('Searching Google via Gemini AI...');
+      const res = await findBoardingPlacesWithGemini(label, center);
+      if (res.items.length > 0) {
+        addDiscoveredProperties(res.items);
+        setAiStatus(`Found ${res.items.length} places via Gemini + Google`);
+      } else if (res.error) {
+        setAiStatus(`Directory results shown (Gemini: ${res.error})`);
+      }
       setIsSearching(false);
       setHasSearched(true);
-    }, 650);
+    } else {
+      timerRef.current = setTimeout(() => {
+        setIsSearching(false);
+        setHasSearched(true);
+      }, 550);
+    }
   };
 
   const resetSearch = () => {
@@ -79,19 +99,8 @@ export default function HomePage() {
     setActiveLabel('');
     setSelectedMapId(null);
     setGenderFilter('all');
+    setAiStatus('');
   };
-
-  const colomboUnis = UNIVERSITIES.filter((u) => ['uoc', 'usj', 'uom', 'sliit', 'uok', 'nsbm'].includes(u.id));
-  const quickSuggestions = [
-    ...colomboUnis.slice(0, 4).map((u) => ({ id: u.id, label: u.shortName, lat: u.lat, lng: u.lng, isUni: true })),
-    ...COLOMBO_CITIES.filter((c) => ['Colombo 03 (Kollupitiya)', 'Nugegoda', 'Malabe'].includes(c.name)).map((c) => ({
-      id: c.name,
-      label: c.name.includes('Kollupitiya') ? 'Kollupitiya' : c.name,
-      lat: c.lat,
-      lng: c.lng,
-      isUni: false,
-    })),
-  ];
 
   return (
     <div className="bg-white">
@@ -115,35 +124,15 @@ export default function HomePage() {
             <SearchBar />
           </div>
 
-          {/* Quick PickMe-style chips */}
-          <div className="mx-auto mt-6 flex max-w-4xl flex-wrap items-center justify-center gap-2">
-            {[
-              { label: 'Female Boardings', to: '/explore?gender=female' },
-              { label: 'Male Boardings', to: '/explore?gender=male' },
-              { label: 'Both / Mixed', to: '/explore?gender=both' },
-              { label: 'Annexes & Studios', to: '/explore?propertyType=annex' },
-              { label: 'Under Rs. 15,000', to: '/explore?budget=0-15000' },
-              { label: 'Open Map View', to: '/map' },
-            ].map((chip) => (
-              <Link
-                key={chip.label}
-                to={chip.to}
-                className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
-              >
-                {chip.label}
-              </Link>
-            ))}
-          </div>
-
           {/* Trust metrics */}
           <div className="mx-auto mt-10 grid max-w-3xl grid-cols-3 gap-4 border-t border-slate-200/60 pt-8 text-center">
             <div>
               <p className="text-xl font-extrabold text-slate-900 sm:text-2xl">{approvedProperties.length}+</p>
-              <p className="text-xs font-medium text-slate-500">Verified Listings</p>
+              <p className="text-xs font-medium text-slate-500">Sri Lanka Listings</p>
             </div>
             <div>
               <p className="text-xl font-extrabold text-slate-900 sm:text-2xl">25</p>
-              <p className="text-xs font-medium text-slate-500">Districts Ready</p>
+              <p className="text-xs font-medium text-slate-500">Districts Covered</p>
             </div>
             <div>
               <p className="text-xl font-extrabold text-slate-900 sm:text-2xl">4.7★</p>
@@ -153,13 +142,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Featured Boarding Places — PickMe-style Map Search First, Results Images Appear ONLY After Searching */}
+      {/* Featured Boarding Places — Sri Lanka Map Search First, Results Images Appear ONLY After Searching */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">{t.sections.featuredTitle}</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Select a location on the map below to discover nearby boarding places with photos and live availability.
+              Select any town across Sri Lanka (Galle, Matara, Kandy, Colombo, Jaffna, etc.) to discover nearby boarding places.
             </p>
           </div>
           <Link to="/explore" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">
@@ -167,58 +156,52 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {/* Interactive Map Card with PickMe-style Suggestion Controls */}
-        <div className="card mt-6 overflow-hidden p-4 sm:p-5">
-          {/* Top PickMe suggestion strip */}
-          <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
+        {/* Interactive Map Card with Full Sri Lanka Searchable Select Box */}
+        <div className="card mt-6 overflow-visible p-4 sm:p-5">
+          <div className="mb-4 grid gap-3 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-5">
+              <SriLankaLocationSelect
+                value={activeLabel}
+                placeholder="Search any town in Sri Lanka (Galle, Matara, Kandy...)"
+                allowAllOption={false}
+                onSelect={(loc) => triggerMapSearch({ lat: loc.lat, lng: loc.lng }, loc.name)}
+                onClear={resetSearch}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 lg:col-span-7 lg:justify-end">
               <button
                 type="button"
                 onClick={() => setLocationModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
               >
                 <LocateFixed className="h-3.5 w-3.5" />
                 {userLocation ? 'Use Your Location' : 'Turn On Your Location'}
               </button>
-              {quickSuggestions.map((item) => {
-                const isActive = activeLabel === item.label && (hasSearched || isSearching);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => triggerMapSearch(item, item.label)}
-                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      isActive
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700'
-                    }`}
-                  >
-                    {item.isUni ? <GraduationCap className="h-3 w-3 text-brand-500" /> : <MapPin className="h-3 w-3 text-slate-400" />}
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
 
-            <div className="flex items-center gap-2">
               <select
                 value={genderFilter}
                 onChange={(e) => setGenderFilter(e.target.value)}
-                className="input-field w-auto py-1.5 text-xs font-semibold"
+                className="input-field w-auto py-2 text-xs font-semibold"
               >
                 <option value="all">All types</option>
                 <option value="female">Female only</option>
                 <option value="male">Male only</option>
                 <option value="both">Both / Mixed</option>
               </select>
+
               {(hasSearched || isSearching) && (
-                <button type="button" onClick={resetSearch} className="btn-ghost py-1.5 px-2.5 text-xs text-slate-500">
+                <button type="button" onClick={resetSearch} className="btn-ghost py-2 px-2.5 text-xs text-slate-500">
                   <X className="h-3.5 w-3.5" />
                   Clear
                 </button>
               )}
             </div>
           </div>
+
+          {aiStatus && (
+            <p className="mb-3 text-xs font-medium text-brand-700">{aiStatus}</p>
+          )}
 
           {/* Map */}
           <div className="relative">
@@ -244,7 +227,7 @@ export default function HomePage() {
                   Finding nearby boarding places...
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Searching around {activeLabel}
+                  {isGeminiConfigured ? `Searching Google & directory around ${activeLabel}` : `Searching around ${activeLabel}`}
                 </p>
               </div>
             )}
@@ -253,13 +236,13 @@ export default function HomePage() {
             {!isSearching && !hasSearched && (
               <div className="pointer-events-none absolute inset-x-4 bottom-4 z-[450] flex justify-center">
                 <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 text-center shadow-card-hover backdrop-blur-sm">
-                  <Navigation className="h-4 w-4 text-brand-600 shrink-0" />
+                  <Navigation className="h-4 w-4 shrink-0 text-brand-600" />
                   <span className="text-xs font-semibold text-slate-700">
-                    Tap a university on the map or choose a location above to load nearby boarding photos.
+                    Select any Sri Lankan town above or tap on the map to fetch nearby boarding places.
                   </span>
                   <button
                     type="button"
-                    onClick={() => triggerMapSearch(BRAND.defaultCenter, 'Colombo')}
+                    onClick={() => triggerMapSearch(userLocation || BRAND.defaultCenter, userLocation?.label || 'Colombo')}
                     className="btn-primary py-1.5 px-3 text-xs"
                   >
                     Search Nearby Now
@@ -274,7 +257,7 @@ export default function HomePage() {
         {isSearching && (
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="card overflow-hidden animate-pulse">
+              <div key={n} className="card animate-pulse overflow-hidden">
                 <div className="aspect-[4/3] bg-slate-200" />
                 <div className="space-y-2.5 p-4">
                   <div className="h-4 w-2/3 rounded bg-slate-200" />
@@ -294,62 +277,43 @@ export default function HomePage() {
                   {fetchedResults.length} boarding {fetchedResults.length === 1 ? 'place' : 'places'} near{' '}
                   <span className="text-brand-600">{activeLabel}</span>
                 </h3>
-                <p className="text-xs text-slate-500">Sorted by closest distance from your selected map pin.</p>
+                <p className="text-xs text-slate-500">Sorted by closest distance within 35 km of your selected location.</p>
               </div>
               <button type="button" onClick={resetSearch} className="btn-secondary py-1.5 px-3 text-xs">
                 Hide results
               </button>
             </div>
 
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {fetchedResults.map((property) => (
-                <PropertyCard
-                  key={property.id}
-                  property={property}
-                  distanceKm={property.distanceKm}
-                  onSelect={(p) => setSelectedMapId(p.id)}
-                />
-              ))}
-            </div>
+            {fetchedResults.length === 0 ? (
+              <div className="card p-8 text-center">
+                <p className="text-sm font-bold text-slate-800">No listings within 35 km of {activeLabel} yet.</p>
+                <p className="mt-1 text-xs text-slate-500">Try another town or browse all Sri Lanka listings in Explore.</p>
+                <button
+                  type="button"
+                  onClick={() => showToast('Tip: Owners can add listings in any of the 25 districts!', 'info')}
+                  className="btn-secondary mt-4 text-xs"
+                >
+                  Browse Explore
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {fetchedResults.map((property) => (
+                  <PropertyCard
+                    key={property.id}
+                    property={property}
+                    distanceKm={property.distanceKm}
+                    onSelect={(p) => setSelectedMapId(p.id)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </section>
 
-      {/* Popular Universities */}
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">{t.sections.popularAreas}</h2>
-            <p className="mt-1 text-sm text-slate-500">Tap any campus to load nearby boarding places on the map.</p>
-          </div>
-          <Link to="/map" className="hidden items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700 sm:inline-flex">
-            Full map <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {colomboUnis.map((uni) => (
-            <button
-              key={uni.id}
-              type="button"
-              onClick={() => {
-                triggerMapSearch({ lat: uni.lat, lng: uni.lng }, uni.name);
-                window.scrollTo({ top: 420, behavior: 'smooth' });
-              }}
-              className="card-interactive flex flex-col items-start p-4 text-left"
-            >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-                <GraduationCap className="h-5 w-5" />
-              </div>
-              <span className="mt-3 text-sm font-bold text-slate-900">{uni.shortName}</span>
-              <span className="mt-0.5 line-clamp-1 text-xs text-slate-500">{uni.name}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
       {/* How it works */}
-      <section className="mt-6 border-y border-slate-100 bg-slate-50/70 py-14">
+      <section className="mt-4 border-y border-slate-100 bg-slate-50/70 py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-xl text-center">
             <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">{t.sections.howItWorks}</h2>
@@ -361,8 +325,8 @@ export default function HomePage() {
             {[
               {
                 icon: Search,
-                title: '1. Pick location on map',
-                desc: 'Choose your university, city, or GPS location to instantly fetch nearby boarding places.',
+                title: '1. Search any Sri Lankan town',
+                desc: 'Choose Galle, Matara, Kandy, Colombo, or your GPS location to fetch nearby boarding places.',
               },
               {
                 icon: ShieldCheck,
@@ -387,34 +351,29 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Expansion Roadmap strip */}
+      {/* All 25 Districts */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-card md:flex-row md:items-center md:justify-between md:p-8">
           <div className="max-w-lg">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
               <MapPin className="h-3.5 w-3.5" />
-              Islandwide Rollout
+              Islandwide Coverage
             </span>
-            <h3 className="mt-2 text-xl font-bold text-slate-900">Starting in Colombo. Built for all 25 districts.</h3>
+            <h3 className="mt-2 text-xl font-bold text-slate-900">Built for all 25 districts in Sri Lanka.</h3>
             <p className="mt-2 text-sm text-slate-500">
-              Our data model supports every Sri Lankan district from day one, expanding next to Gampaha, Kalutara, Kandy, Galle, Matara, Kurunegala, and Jaffna.
+              Filter by any district or town — Colombo, Gampaha, Kalutara, Galle, Matara, Kandy, Kurunegala, Anuradhapura, Jaffna, and beyond.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {SRI_LANKA_DISTRICTS.slice(0, 10).map((d) => (
-              <span
+            {SRI_LANKA_DISTRICTS.slice(0, 12).map((d) => (
+              <Link
                 key={d.name}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
-                  d.name === 'Colombo'
-                    ? 'bg-brand-600 text-white'
-                    : d.active
-                      ? 'bg-brand-50 text-brand-700'
-                      : 'bg-slate-100 text-slate-500'
-                }`}
+                to={`/explore?q=${encodeURIComponent(d.name)}`}
+                className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
               >
-                {d.name === 'Colombo' && <CheckCircle2 className="h-3 w-3" />}
+                <CheckCircle2 className="h-3 w-3" />
                 {d.name}
-              </span>
+              </Link>
             ))}
           </div>
         </div>
