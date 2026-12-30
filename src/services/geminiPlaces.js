@@ -3,15 +3,6 @@ import { createPropertySlug } from './geo';
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
 export const isGeminiConfigured = Boolean(GEMINI_API_KEY);
 
-const STOCK_IMAGES = [
-  'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1000&q=80',
-  'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1000&q=80',
-  'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1000&q=80',
-  'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1000&q=80',
-  'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1000&q=80',
-  'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1000&q=80',
-];
-
 function extractJsonArray(text) {
   if (!text) return [];
   const cleaned = text.replace(/```json\s*|```/gi, '').trim();
@@ -164,7 +155,7 @@ function normalizeGeminiItems(parsed, fallbackCity) {
         reviewCount: Number(item.reviewCount) || 1,
         views: 25,
         facilities: ['wifi', 'study_desk'],
-        images: [STOCK_IMAGES[idx % STOCK_IMAGES.length]],
+        images: [],
         videoUrl: '',
         description: item.description || `Boarding accommodation near ${item.city || fallbackCity}, Sri Lanka.`,
         rules: ['Discovered via Gemini + Google Search. Confirm availability and rates with the owner.'],

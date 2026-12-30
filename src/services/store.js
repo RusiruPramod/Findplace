@@ -24,7 +24,7 @@ import {
   SEED_FOLLOWING,
 } from '../data/seedData';
 
-const STORAGE_KEY = 'findplace_state_v4';
+const STORAGE_KEY = 'findplace_state_v5';
 
 export function buildInitialState() {
   return {
