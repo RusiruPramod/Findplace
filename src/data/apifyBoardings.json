@@ -1,0 +1,790 @@
+[
+  {
+    "id": "apify-ChIJu90z7F9b4joRxF8pOh4mmuY",
+    "slug": "apify-chiju90z7f9b4jorxf8poh4mmuy",
+    "name": "Bording",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "shared",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 05)",
+    "addressLabel": "VVMG+62F, Somadevi Pl, Colombo 00500, Sri Lanka",
+    "lat": 6.883062,
+    "lng": 79.875036,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 3,
+    "reviewCount": 1,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=sqsap1x7wxQnG76rBppt8A&cb_client=search.gws-prod.grass&w=408&h=240&yaw=220.75674&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Hostel located at VVMG+62F, Somadevi Pl, Colombo 00500, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJu90z7F9b4joRxF8pOh4mmuY-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Bording&query_place_id=ChIJu90z7F9b4joRxF8pOh4mmuY",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:11:29.429Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:11:29.429Z",
+    "createdAt": "2026-12-30T10:11:29.429Z"
+  },
+  {
+    "id": "apify-ChIJPelVKgBZ4joRn_XZV7O3FwA",
+    "slug": "apify-chijpelvkgbz4jorn_xzv7o3fwa",
+    "name": "Bording",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "shared",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 02)",
+    "addressLabel": "27 Vellons Passage, Colombo 00200, Sri Lanka",
+    "lat": 6.924255,
+    "lng": 79.851105,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [],
+    "videoUrl": "",
+    "description": "Hostel located at 27 Vellons Passage, Colombo 00200, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJPelVKgBZ4joRn_XZV7O3FwA-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Bording&query_place_id=ChIJPelVKgBZ4joRn_XZV7O3FwA",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:11:33.297Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:11:33.297Z",
+    "createdAt": "2026-12-30T10:11:33.297Z"
+  },
+  {
+    "id": "apify-ChIJNRmutQZZ4joRZ6RTlcwB1Rc",
+    "slug": "apify-chijnrmutqzz4jorz6rtlcwb1rc",
+    "name": "Bording",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "room",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 02)",
+    "addressLabel": "297 Dr Colvin R de Silva Mawatha, Colombo 01000, Sri Lanka",
+    "lat": 6.920846,
+    "lng": 79.858244,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=hNeW1QVM5U9aXyxq3a9uDg&cb_client=search.gws-prod.grass&w=408&h=240&yaw=78.516594&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Home goods store located at 297 Dr Colvin R de Silva Mawatha, Colombo 01000, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJNRmutQZZ4joRZ6RTlcwB1Rc-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Bording&query_place_id=ChIJNRmutQZZ4joRZ6RTlcwB1Rc",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:11:33.298Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:11:33.298Z",
+    "createdAt": "2026-12-30T10:11:33.298Z"
+  },
+  {
+    "id": "apify-ChIJdfyjKgBZ4joRKCWuj-UY4EM",
+    "slug": "apify-chijdfyjkgbz4jorkcwuj-uy4em",
+    "name": "Bording place",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "shared",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 08)",
+    "addressLabel": "WV8H+HWH, Colombo, Sri Lanka",
+    "lat": 6.916436,
+    "lng": 79.879847,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=-HDRHHYB1wXYj8HdPLVr7Q&cb_client=search.gws-prod.grass&w=408&h=240&yaw=142.95222&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Hostel located at WV8H+HWH, Colombo, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJdfyjKgBZ4joRKCWuj-UY4EM-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Bording%20place&query_place_id=ChIJdfyjKgBZ4joRKCWuj-UY4EM",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:11:33.298Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:11:33.298Z",
+    "createdAt": "2026-12-30T10:11:33.298Z"
+  },
+  {
+    "id": "apify-ChIJIWBpYABZ4joRt4Uyw5iAjuk",
+    "slug": "apify-chijiwbpyabz4jort4uyw5iajuk",
+    "name": "Godwin bording house",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "room",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 03)",
+    "addressLabel": "8, 1 Cameron Pl, Colombo 00300, Sri Lanka",
+    "lat": 6.913945,
+    "lng": 79.851759,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=W6ZVvJOuoaMPVUKVaoTN7A&cb_client=search.gws-prod.grass&w=408&h=240&yaw=164.93636&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Homestay located at 8, 1 Cameron Pl, Colombo 00300, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJIWBpYABZ4joRt4Uyw5iAjuk-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Godwin%20bording%20house&query_place_id=ChIJIWBpYABZ4joRt4Uyw5iAjuk",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:11:33.298Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:11:33.298Z",
+    "createdAt": "2026-12-30T10:11:33.298Z"
+  },
+  {
+    "id": "apify-ChIJyZ_hTwBZ4joRHygGz0rTYsk",
+    "slug": "apify-chijyz_htwbz4jorhyggz0rtysk",
+    "name": "Aunty bording",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "room",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 10)",
+    "addressLabel": "WVG9+F8M, Colombo 01000, Sri Lanka",
+    "lat": 6.926216,
+    "lng": 79.868312,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=-BBtstHJ9Yh1GzMWwhriww&cb_client=search.gws-prod.grass&w=408&h=240&yaw=350.20734&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Housing complex located at WVG9+F8M, Colombo 01000, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJyZ_hTwBZ4joRHygGz0rTYsk-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Aunty%20bording&query_place_id=ChIJyZ_hTwBZ4joRHygGz0rTYsk",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:11:33.298Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:11:33.298Z",
+    "createdAt": "2026-12-30T10:11:33.298Z"
+  },
+  {
+    "id": "apify-ChIJBdZCd3lZ4joRXrLnxzLk_rY",
+    "slug": "apify-chijbdzcd3lz4jorxrlnxzlk_ry",
+    "name": "Indika Bording Complex",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": true,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "room",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 09)",
+    "addressLabel": "18, 44 Ketawalamulla Pl, Colombo 01000, Sri Lanka",
+    "lat": 6.928626,
+    "lng": 79.873943,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 4.3,
+    "reviewCount": 6,
+    "views": 72,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://lh3.googleusercontent.com/grass-cs/AL4_8WgFYfr4Tibvxdff3ZJmCNNfvLYObB9yomqdV6Or4O4P9rnjKjYMcLqQl8x9HDuWGhis1VwdjHk_FAPy-Z2CwoJaaYn_brDSZ63afjWnpXLKKq5fDDlQNEG_YmBy-77Wg_Qi6GxX=w408-h544-k-no"
+    ],
+    "videoUrl": "",
+    "description": "Apartment building located at 18, 44 Ketawalamulla Pl, Colombo 01000, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJBdZCd3lZ4joRXrLnxzLk_rY-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "+94 77 847 8720",
+    "whatsapp": "94778478720",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Indika%20Bording%20Complex&query_place_id=ChIJBdZCd3lZ4joRXrLnxzLk_rY",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:11:33.298Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:11:33.298Z",
+    "createdAt": "2026-12-30T10:11:33.298Z"
+  },
+  {
+    "id": "apify-ChIJCTw-XgBZ4joRE6U5PTH_4cU",
+    "slug": "apify-chijctw-xgbz4jore6u5pth_4cu",
+    "name": "Auntie bording",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "shared",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 13)",
+    "addressLabel": "XV37+7W9, Pansala road pradeepagama, Colombo, Sri Lanka",
+    "lat": 6.953156,
+    "lng": 79.864848,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=-UqujLKb6lDGtIgGx85EMQ&cb_client=search.gws-prod.grass&w=408&h=240&yaw=40.511524&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Hostel located at XV37+7W9, Pansala road pradeepagama, Colombo, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJCTw-XgBZ4joRE6U5PTH_4cU-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Auntie%20bording&query_place_id=ChIJCTw-XgBZ4joRE6U5PTH_4cU",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:11:33.299Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:11:33.299Z",
+    "createdAt": "2026-12-30T10:11:33.299Z"
+  },
+  {
+    "id": "apify-ChIJm8qmBQBb4joRHW1nrnHC9qA",
+    "slug": "apify-chijm8qmbqbb4jorhw1nrnhc9qa",
+    "name": "girls Bording place",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "female",
+    "propertyType": "room",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 05)",
+    "addressLabel": "21 E.D. Dabare Mawatha, Colombo 00500, Sri Lanka",
+    "lat": 6.898686,
+    "lng": 79.879718,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=qQ54xIP8LzVPcsIS2-PCiQ&cb_client=search.gws-prod.grass&w=408&h=240&yaw=172.12575&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Boarding house located at 21 E.D. Dabare Mawatha, Colombo 00500, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJm8qmBQBb4joRHW1nrnHC9qA-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=girls%20Bording%20place&query_place_id=ChIJm8qmBQBb4joRHW1nrnHC9qA",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:12:23.700Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:12:23.700Z",
+    "createdAt": "2026-12-30T10:12:23.700Z"
+  },
+  {
+    "id": "apify-ChIJ4x4tRwBb4joRSXf13wG0u6c",
+    "slug": "apify-chij4x4trwbb4jorsxf13wg0u6c",
+    "name": "Salidu's Bording",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "room",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 05)",
+    "addressLabel": "33, 3 Sri Siddhartha Passage, Colombo 00500, Sri Lanka",
+    "lat": 6.881995,
+    "lng": 79.873124,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [],
+    "videoUrl": "",
+    "description": "Housing complex located at 33, 3 Sri Siddhartha Passage, Colombo 00500, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJ4x4tRwBb4joRSXf13wG0u6c-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Salidu's%20Bording&query_place_id=ChIJ4x4tRwBb4joRSXf13wG0u6c",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:12:53.405Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:12:53.405Z",
+    "createdAt": "2026-12-30T10:12:53.405Z"
+  },
+  {
+    "id": "apify-ChIJQ76AsZdb4joRWqYdOZwqUfQ",
+    "slug": "apify-chijq76aszdb4jorwqydozwqufq",
+    "name": "Bording",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "room",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 06)",
+    "addressLabel": "36-6 Pereira Ln, Colombo, Sri Lanka",
+    "lat": 6.870203,
+    "lng": 79.862342,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=QToYTw6vH789Lq2fLVgp4w&cb_client=search.gws-prod.grass&w=408&h=240&yaw=119.84295&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Manufacturer located at 36-6 Pereira Ln, Colombo, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJQ76AsZdb4joRWqYdOZwqUfQ-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Bording&query_place_id=ChIJQ76AsZdb4joRWqYdOZwqUfQ",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:12:53.405Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:12:53.405Z",
+    "createdAt": "2026-12-30T10:12:53.405Z"
+  },
+  {
+    "id": "apify-ChIJgUjbRwBb4joRaCDf497ziec",
+    "slug": "apify-chijgujbrwbb4joracdf497ziec",
+    "name": "Rohana bording hous",
+    "ownerId": "user-owner-1",
+    "ownerName": "Google Maps Listing",
+    "ownerVerified": false,
+    "platformVerified": true,
+    "source": "apify_google_maps",
+    "gender": "both",
+    "propertyType": "room",
+    "occupancy": "two",
+    "district": "Colombo",
+    "city": "Colombo (Colombo 05)",
+    "addressLabel": "VVRJ+6VH, Colombo 00500, Sri Lanka",
+    "lat": 6.890556,
+    "lng": 79.88224,
+    "monthlyPrice": 15000,
+    "dailyPrice": 0,
+    "depositAmount": 15000,
+    "availableRooms": 2,
+    "availableBeds": 2,
+    "totalRooms": 4,
+    "availability": "available",
+    "instantBooking": false,
+    "featured": false,
+    "approvalStatus": "approved",
+    "rating": 0,
+    "reviewCount": 0,
+    "views": 20,
+    "facilities": [
+      "wifi",
+      "study_desk"
+    ],
+    "images": [
+      "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=VmDs1OOyXEiOMh1V_h-7CA&cb_client=search.gws-prod.grass&w=408&h=240&yaw=232.03316&pitch=0&thumbfov=100"
+    ],
+    "videoUrl": "",
+    "description": "Housing society located at VVRJ+6VH, Colombo 00500, Sri Lanka.",
+    "rules": [
+      "Imported from Google Maps via Apify. Confirm monthly rate & room availability directly with the owner."
+    ],
+    "rooms": [
+      {
+        "id": "apify-ChIJgUjbRwBb4joRaCDf497ziec-r1",
+        "label": "Standard Room",
+        "beds": 1,
+        "availableBeds": 1,
+        "price": 15000,
+        "occupancy": "single"
+      }
+    ],
+    "contactPhone": "",
+    "whatsapp": "",
+    "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=Rohana%20bording%20hous&query_place_id=ChIJgUjbRwBb4joRaCDf497ziec",
+    "website": "",
+    "priceHistory": [
+      {
+        "price": 15000,
+        "updatedAt": "2026-12-30T10:12:53.405Z",
+        "note": "Estimated listing rate — confirm with owner"
+      }
+    ],
+    "updatedAt": "2026-12-30T10:12:53.405Z",
+    "createdAt": "2026-12-30T10:12:53.405Z"
+  }
+]

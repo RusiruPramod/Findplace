@@ -27,6 +27,7 @@ export default function AdminDashboardPage() {
     verifyOwner,
     resolveReport,
     updatePlatformSettings,
+    importApifyDataset,
     updateSubscriptionPlan,
     updatePremiumService,
     switchDemoRole,
@@ -40,6 +41,9 @@ export default function AdminDashboardPage() {
   const [guestLimit, setGuestLimit] = useState(state.settings.guestPreviewLimit || 4);
   const [chatNumbersBlocked, setChatNumbersBlocked] = useState(state.settings.chatNumbersBlocked !== false);
   const [requireApproval, setRequireApproval] = useState(state.settings.requireApprovalForNewListings);
+  const [apifyUrl, setApifyUrl] = useState('');
+  const [importingApify, setImportingApify] = useState(false);
+  const [apifyErr, setApifyErr] = useState('');
 
   const pendingProps = useMemo(
     () => state.properties.filter((p) => p.approvalStatus === 'pending'),
@@ -196,7 +200,43 @@ export default function AdminDashboardPage() {
         )}
 
         {tab === 'approvals' && (
-          <div className="space-y-3">
+          <div className="space-y-4">
+            <div className="card p-4">
+              <p className="text-xs font-bold text-slate-900">Import from Apify Google Maps Dataset URL</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Paste any Apify dataset JSON URL to import real Sri Lanka boarding places with coordinates directly into Findplace.
+              </p>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setApifyErr('');
+                  setImportingApify(true);
+                  try {
+                    await importApifyDataset(apifyUrl);
+                    setApifyUrl('');
+                  } catch (err) {
+                    setApifyErr(err.message);
+                  } finally {
+                    setImportingApify(false);
+                  }
+                }}
+                className="mt-3 flex flex-col gap-2 sm:flex-row"
+              >
+                <input
+                  type="url"
+                  value={apifyUrl}
+                  onChange={(e) => setApifyUrl(e.target.value)}
+                  placeholder="https://api.apify.com/v2/datasets/.../items?format=json&clean=true"
+                  className="input-field flex-1 py-2 text-xs"
+                />
+                <button type="submit" disabled={importingApify} className="btn-primary py-2 px-4 text-xs shrink-0">
+                  {importingApify ? 'Importing...' : 'Import Dataset'}
+                </button>
+              </form>
+              {apifyErr && <p className="mt-2 text-xs font-semibold text-rose-600">{apifyErr}</p>}
+            </div>
+
+            <div className="space-y-3">
             {state.properties.map((p) => (
               <div key={p.id} className="card flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">
                 <div>
@@ -236,6 +276,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             ))}
+            </div>
           </div>
         )}
 

@@ -1,3 +1,5 @@
+import apifyBoardings from './apifyBoardings.json';
+
 export const SEED_USERS = [
   {
     id: 'user-customer-1',
@@ -892,6 +894,7 @@ export const SEED_PROPERTIES = [
     createdAt: '2026-12-29T09:00:00Z',
     ...item,
   })),
+  ...apifyBoardings,
 ];
 
 export const SEED_BOOKINGS = [

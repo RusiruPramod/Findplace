@@ -1123,6 +1123,93 @@ export function AppProvider({ children }) {
     [addAuditLog, currentUser, showToast]
   );
 
+  const importApifyDataset = useCallback(
+    async (datasetUrl) => {
+      const url = String(datasetUrl || '').trim();
+      if (!url) throw new Error('Please paste an Apify dataset JSON URL.');
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Apify fetch failed (HTTP ${res.status})`);
+      const data = await res.json();
+      const rawItems = Array.isArray(data) ? data : data.value || [];
+      const mapped = rawItems
+        .filter((x) => x && x.location && x.location.lat && x.location.lng && !x.permanentlyClosed)
+        .map((x, i) => {
+          const id = `apify-${x.placeId || Date.now() + '-' + i}`;
+          const titleLower = (x.title || '').toLowerCase();
+          const gender =
+            titleLower.includes('girl') || titleLower.includes('ladies') || titleLower.includes('female')
+              ? 'female'
+              : titleLower.includes('boy') || titleLower.includes('gent') || titleLower.includes('male')
+                ? 'male'
+                : 'both';
+          const cityLabel = x.neighborhood ? `${x.city} (${x.neighborhood})` : x.city || 'Sri Lanka';
+          const now = x.scrapedAt || new Date().toISOString();
+          return {
+            id,
+            slug: id.toLowerCase(),
+            name: x.title || 'Boarding Place',
+            ownerId: 'user-owner-1',
+            ownerName: 'Google Maps Listing',
+            ownerVerified: !x.claimThisBusiness,
+            platformVerified: true,
+            source: 'apify_google_maps',
+            gender,
+            propertyType: (x.categoryName || '').toLowerCase().includes('hostel') ? 'shared' : 'room',
+            occupancy: 'two',
+            district: x.city || 'Colombo',
+            city: cityLabel,
+            addressLabel: x.address || cityLabel,
+            lat: Number(Number(x.location.lat).toFixed(6)),
+            lng: Number(Number(x.location.lng).toFixed(6)),
+            monthlyPrice: 15000,
+            dailyPrice: 0,
+            depositAmount: 15000,
+            availableRooms: 2,
+            availableBeds: 2,
+            totalRooms: 4,
+            availability: 'available',
+            instantBooking: false,
+            featured: false,
+            approvalStatus: 'approved',
+            rating: x.totalScore ? Number(x.totalScore) : 0,
+            reviewCount: x.reviewsCount ? Number(x.reviewsCount) : 0,
+            views: Math.max(20, (x.reviewsCount || 1) * 12),
+            facilities: ['wifi', 'study_desk'],
+            images: x.imageUrl ? [x.imageUrl] : [],
+            videoUrl: '',
+            description:
+              x.description ||
+              x.ownerDescription ||
+              `${x.categoryName || 'Boarding house'} located at ${x.address || cityLabel}.`,
+            rules: ['Imported from Google Maps via Apify. Confirm monthly rate & room availability with owner.'],
+            rooms: [{ id: `${id}-r1`, label: 'Standard Room', beds: 1, availableBeds: 1, price: 15000, occupancy: 'single' }],
+            contactPhone: x.phone || '',
+            whatsapp: x.phoneUnformatted ? x.phoneUnformatted.replace(/[^0-9]/g, '') : '',
+            googleMapsUrl: x.url || '',
+            website: x.website || '',
+            priceHistory: [{ price: 15000, updatedAt: now, note: 'Estimated listing rate — confirm with owner' }],
+            updatedAt: now,
+            createdAt: now,
+          };
+        });
+
+      if (mapped.length === 0) {
+        throw new Error('No valid boarding locations with coordinates found in that dataset.');
+      }
+
+      setState((prev) => {
+        const existingMap = new Map(prev.properties.map((p) => [p.id, p]));
+        mapped.forEach((p) => existingMap.set(p.id, p));
+        return { ...prev, properties: Array.from(existingMap.values()) };
+      });
+      mapped.forEach((p) => syncCollectionIfConfigured('properties', p.id, p));
+      addAuditLog(currentUser?.name || 'Admin', 'Imported Apify dataset', `${mapped.length} locations`);
+      showToast(`Imported ${mapped.length} boarding locations from Apify!`);
+      return mapped.length;
+    },
+    [addAuditLog, currentUser, showToast]
+  );
+
   const updatePlatformSettings = useCallback(
     (patch) => {
       setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -1204,6 +1291,7 @@ export function AppProvider({ children }) {
     verifyOwner,
     updateSubscription,
     updatePlatformSettings,
+    importApifyDataset,
     updateSubscriptionPlan,
   };
 
