@@ -82,6 +82,7 @@ function GoogleMapInner({ properties, center, selectedId, onSelect }) {
 function FreeOpenStreetMap({
   properties,
   center,
+  zoom = 13,
   selectedId,
   onSelect,
   heightClass = 'h-[480px]',
@@ -98,7 +99,7 @@ function FreeOpenStreetMap({
 
     const map = L.map(containerRef.current, {
       center: [center.lat, center.lng],
-      zoom: 13,
+      zoom,
       zoomControl: false,
     });
 
@@ -132,11 +133,11 @@ function FreeOpenStreetMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-center smoothly when center changes
+  // Re-center smoothly when center or zoom changes
   useEffect(() => {
     if (!mapRef.current) return;
-    mapRef.current.setView([center.lat, center.lng], Math.max(mapRef.current.getZoom(), 13), { animate: true });
-  }, [center.lat, center.lng]);
+    mapRef.current.setView([center.lat, center.lng], zoom, { animate: true });
+  }, [center.lat, center.lng, zoom]);
 
   // Redraw markers whenever properties, center, or selectedId change
   useEffect(() => {
@@ -311,6 +312,7 @@ function FreeOpenStreetMap({
 export default function MapExplorer({
   properties,
   center = { lat: 6.9061, lng: 79.8608 },
+  zoom = 13,
   selectedId,
   onSelect,
   heightClass = 'h-[480px]',
@@ -327,6 +329,7 @@ export default function MapExplorer({
     <FreeOpenStreetMap
       properties={properties}
       center={center}
+      zoom={zoom}
       selectedId={selectedId}
       onSelect={onSelect}
       heightClass={heightClass}

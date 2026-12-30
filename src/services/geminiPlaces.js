@@ -17,14 +17,21 @@ function extractJsonArray(text) {
   }
 }
 
+export function isIslandwideSriLankaQuery(text) {
+  const q = String(text || '').toLowerCase().replace(/\s+/g, '');
+  return ['srilanka', 'srilnka', 'lanka', 'allsrilanka', 'islandwide'].includes(q);
+}
+
 /**
  * Free OpenStreetMap Overpass fallback for real hostels / guest houses / boarding places
- * around a coordinate when Gemini API quota (429) is exhausted.
+ * around a coordinate (or across all of Sri Lanka when islandwide = true).
  */
-async function searchOsmNearbyAccommodations(locationName, coords) {
-  if (!coords?.lat || !coords?.lng) return [];
+async function searchOsmNearbyAccommodations(locationName, coords, islandwide = false) {
+  if (!islandwide && (!coords?.lat || !coords?.lng)) return [];
   try {
-    const query = `[out:json][timeout:10];(node["tourism"~"hostel|guest_house"](around:8000,${coords.lat},${coords.lng});node["building"="dormitory"](around:8000,${coords.lat},${coords.lng}););out body 8;`;
+    const query = islandwide
+      ? `[out:json][timeout:12];(node["tourism"~"hostel|guest_house"](5.85,79.55,9.85,81.88);node["building"="dormitory"](5.85,79.55,9.85,81.88););out body 24;`
+      : `[out:json][timeout:10];(node["tourism"~"hostel|guest_house"](around:8000,${coords.lat},${coords.lng});node["building"="dormitory"](around:8000,${coords.lat},${coords.lng}););out body 10;`;
     const res = await fetch('https://overpass-api.de/api/interpreter', {
       method: 'POST',
       body: query,
@@ -34,12 +41,13 @@ async function searchOsmNearbyAccommodations(locationName, coords) {
     const now = new Date().toISOString();
     return (data.elements || [])
       .filter((el) => el.tags?.name && el.lat && el.lon)
-      .slice(0, 8)
+      .slice(0, islandwide ? 24 : 10)
       .map((el, idx) => {
         const id = `osm-accom-${el.id || idx}`;
         const name = el.tags.name;
         const phone = el.tags.phone || el.tags['contact:phone'] || '';
-        const addr = el.tags['addr:street'] || el.tags['addr:city'] || locationName;
+        const city = el.tags['addr:city'] || el.tags['addr:suburb'] || (islandwide ? 'Sri Lanka' : locationName);
+        const addr = el.tags['addr:street'] || city;
         return {
           id,
           slug: id,
@@ -52,8 +60,8 @@ async function searchOsmNearbyAccommodations(locationName, coords) {
           gender: 'both',
           propertyType: el.tags.tourism === 'hostel' ? 'shared' : 'room',
           occupancy: 'two',
-          district: locationName,
-          city: locationName,
+          district: city,
+          city,
           addressLabel: `${addr}, Sri Lanka`,
           lat: Number(el.lat.toFixed(6)),
           lng: Number(el.lon.toFixed(6)),
@@ -75,12 +83,12 @@ async function searchOsmNearbyAccommodations(locationName, coords) {
           facilities: ['wifi'],
           images: [],
           videoUrl: '',
-          description: `Real accommodation (${el.tags.tourism || 'boarding'}) mapped near ${locationName}.`,
+          description: `Real accommodation (${el.tags.tourism || 'boarding'}) mapped in ${city}, Sri Lanka.`,
           rules: ['Confirm current boarding availability & monthly rate with the owner.'],
           rooms: [{ id: `${id}-r1`, label: 'Standard Room', beds: 1, availableBeds: 1, price: 14000, occupancy: 'single' }],
           contactPhone: phone,
           whatsapp: phone ? phone.replace(/[^0-9]/g, '') : '',
-          googleMapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${locationName} Sri Lanka`)}`,
+          googleMapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${city} Sri Lanka`)}`,
           priceHistory: [{ price: 14000, updatedAt: now, note: 'Estimated rate — confirm with owner' }],
           updatedAt: now,
           createdAt: now,
@@ -92,19 +100,26 @@ async function searchOsmNearbyAccommodations(locationName, coords) {
 }
 
 /**
- * Search for real boarding places in any Sri Lankan town/city using Google AI Studio (Gemini API)
- * with Google Search grounding enabled (gemini-3.5-flash-lite).
+ * Search for real boarding places in any Sri Lankan town/city (or all of Sri Lanka)
+ * using Google AI Studio (Gemini API) with Google Search grounding enabled.
  */
 export async function findBoardingPlacesWithGemini(locationName, coords = null) {
+  const islandwide = isIslandwideSriLankaQuery(locationName);
+
   if (!GEMINI_API_KEY) {
-    const osmItems = await searchOsmNearbyAccommodations(locationName, coords);
+    const osmItems = await searchOsmNearbyAccommodations(locationName, coords, islandwide);
     return { items: osmItems, source: osmItems.length ? 'osm' : 'none', error: 'VITE_GEMINI_API_KEY is not configured.' };
   }
 
-  const prompt = `Find real boarding houses, hostels, or student/worker boarding places in or near "${locationName}, Sri Lanka"${
-    coords ? ` (around lat ${coords.lat}, lng ${coords.lng})` : ''
-  }.
-Return ONLY a valid JSON array of up to 6 places. Each object must have:
+  const prompt = islandwide
+    ? `Find real boarding houses, hostels, and student/worker accommodations across major cities in Sri Lanka (Colombo, Kandy, Galle, Matara, Jaffna, Kurunegala, Anuradhapura, Negombo, Badulla).
+Return ONLY a valid JSON array of up to 15 places.`
+    : `Find real boarding houses, hostels, or student/worker boarding places in or near "${locationName}, Sri Lanka"${
+        coords ? ` (around lat ${coords.lat}, lng ${coords.lng})` : ''
+      }.
+Return ONLY a valid JSON array of up to 6 places.`;
+
+  const schemaHint = `Each object must have:
 {
   "name": "string",
   "city": "string",
@@ -131,7 +146,7 @@ Ensure lat and lng are accurate coordinates in Sri Lanka.`;
           'x-goog-api-key': GEMINI_API_KEY,
         },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          contents: [{ role: 'user', parts: [{ text: `${prompt}\n${schemaHint}` }] }],
           tools: [{ google_search: {} }],
           generationConfig: {
             temperature: 0.2,
@@ -143,8 +158,7 @@ Ensure lat and lng are accurate coordinates in Sri Lanka.`;
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       const msg = errBody?.error?.message || `HTTP ${res.status}`;
-      // Fallback to free OSM Overpass if Gemini quota/auth fails
-      const osmItems = await searchOsmNearbyAccommodations(locationName, coords);
+      const osmItems = await searchOsmNearbyAccommodations(locationName, coords, islandwide);
       return {
         items: osmItems,
         source: osmItems.length ? 'osm_fallback' : 'error',
@@ -156,10 +170,10 @@ Ensure lat and lng are accurate coordinates in Sri Lanka.`;
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
     const parsed = extractJsonArray(text);
     if (parsed.length > 0) {
-      return { items: normalizeGeminiItems(parsed, locationName), source: 'gemini_google_search' };
+      return { items: normalizeGeminiItems(parsed, islandwide ? 'Sri Lanka' : locationName), source: 'gemini_google_search' };
     }
   } catch (err) {
-    const osmItems = await searchOsmNearbyAccommodations(locationName, coords);
+    const osmItems = await searchOsmNearbyAccommodations(locationName, coords, islandwide);
     return {
       items: osmItems,
       source: osmItems.length ? 'osm_fallback' : 'error',
@@ -167,7 +181,7 @@ Ensure lat and lng are accurate coordinates in Sri Lanka.`;
     };
   }
 
-  const osmItems = await searchOsmNearbyAccommodations(locationName, coords);
+  const osmItems = await searchOsmNearbyAccommodations(locationName, coords, islandwide);
   return { items: osmItems, source: osmItems.length ? 'osm_fallback' : 'empty', error: 'No structured results returned.' };
 }
 

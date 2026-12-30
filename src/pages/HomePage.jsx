@@ -18,7 +18,7 @@ import { useApp } from '../context/AppContext';
 import { BRAND } from '../config/brand';
 import { SRI_LANKA_DISTRICTS } from '../data/locations';
 import { haversineDistanceKm } from '../services/geo';
-import { findBoardingPlacesWithGemini, isGeminiConfigured } from '../services/geminiPlaces';
+import { findBoardingPlacesWithGemini, isGeminiConfigured, isIslandwideSriLankaQuery } from '../services/geminiPlaces';
 import SearchBar from '../components/property/SearchBar';
 import PropertyCard from '../components/property/PropertyCard';
 import MapExplorer from '../components/property/MapExplorer';
@@ -37,6 +37,7 @@ export default function HomePage() {
 
   // PickMe-style map search state — results stay hidden until user searches/selects a location
   const [mapCenter, setMapCenter] = useState(BRAND.defaultCenter);
+  const [mapZoom, setMapZoom] = useState(13);
   const [activeLabel, setActiveLabel] = useState('');
   const [selectedMapId, setSelectedMapId] = useState(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -54,6 +55,7 @@ export default function HomePage() {
 
   const fetchedResults = useMemo(() => {
     if (!hasSearched) return [];
+    const islandwide = isIslandwideSriLankaQuery(activeLabel);
     const labelToken = activeLabel.toLowerCase().split('(')[0].split(',')[0].trim();
     return approvedProperties
       .filter((p) => genderFilter === 'all' || p.gender === genderFilter)
@@ -62,6 +64,7 @@ export default function HomePage() {
         distanceKm: haversineDistanceKm(mapCenter.lat, mapCenter.lng, p.lat, p.lng),
       }))
       .filter((p) => {
+        if (islandwide) return true;
         const within12Km = p.distanceKm != null && p.distanceKm <= 12;
         const textMatch =
           labelToken &&
@@ -74,7 +77,9 @@ export default function HomePage() {
 
   const triggerMapSearch = async (center, label = 'Selected location') => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    setMapCenter({ lat: center.lat, lng: center.lng });
+    const islandwide = isIslandwideSriLankaQuery(label);
+    setMapCenter(islandwide ? { lat: 7.8731, lng: 80.7718 } : { lat: center.lat, lng: center.lng });
+    setMapZoom(islandwide ? 8 : 13);
     setActiveLabel(label);
     setSelectedMapId(null);
     setHasSearched(false);
@@ -184,6 +189,13 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-2 lg:col-span-7 lg:justify-end">
               <button
                 type="button"
+                onClick={() => triggerMapSearch({ lat: 7.8731, lng: 80.7718 }, 'Sri Lanka')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-100"
+              >
+                All Sri Lanka
+              </button>
+              <button
+                type="button"
                 onClick={() => setLocationModalOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
               >
@@ -220,6 +232,7 @@ export default function HomePage() {
             <MapExplorer
               properties={hasSearched ? fetchedResults : []}
               center={mapCenter}
+              zoom={mapZoom}
               selectedId={selectedMapId}
               onSelect={setSelectedMapId}
               onCenterChange={(c) => triggerMapSearch(c, c.label || 'Selected map point')}

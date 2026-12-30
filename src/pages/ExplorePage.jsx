@@ -6,7 +6,7 @@ import { UNIVERSITIES, SRI_LANKA_TOWNS, SRI_LANKA_DISTRICTS } from '../data/loca
 import { SORT_OPTIONS } from '../data/facilities';
 import { haversineDistanceKm } from '../services/geo';
 import { searchSriLankaPlaces } from '../services/geocoding';
-import { findBoardingPlacesWithGemini } from '../services/geminiPlaces';
+import { findBoardingPlacesWithGemini, isIslandwideSriLankaQuery } from '../services/geminiPlaces';
 import PropertyCard from '../components/property/PropertyCard';
 import FilterPanel from '../components/property/FilterPanel';
 import MapExplorer from '../components/property/MapExplorer';
@@ -44,6 +44,7 @@ export default function ExplorePage() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selectedMapId, setSelectedMapId] = useState(null);
   const [mapCenter, setMapCenter] = useState(BRAND.defaultCenter);
+  const [mapZoom, setMapZoom] = useState(13);
   const [liveSearching, setLiveSearching] = useState(false);
   const [liveSearchNotice, setLiveSearchNotice] = useState('');
 
@@ -81,6 +82,7 @@ export default function ExplorePage() {
   const resetFilters = () => {
     setFilters(EMPTY_FILTERS);
     setMapCenter(BRAND.defaultCenter);
+    setMapZoom(13);
     setLiveSearchNotice('');
   };
 
@@ -94,25 +96,36 @@ export default function ExplorePage() {
     }
 
     let cancelled = false;
+    const islandwide = isIslandwideSriLankaQuery(activePlace);
     const timer = setTimeout(async () => {
       setLiveSearching(true);
-      setLiveSearchNotice(`Searching nearby boarding houses in "${activePlace}"...`);
+      setLiveSearchNotice(
+        islandwide
+          ? 'Searching all of Sri Lanka via API...'
+          : `Searching nearby boarding houses in "${activePlace}"...`
+      );
 
       let coords =
         filters.locationLat != null && filters.locationLng != null
           ? { lat: filters.locationLat, lng: filters.locationLng }
           : null;
 
-      if (!coords) {
-        const lower = activePlace.toLowerCase();
-        const townHit =
-          SRI_LANKA_TOWNS.find((t) => t.name.toLowerCase().includes(lower)) ||
-          SRI_LANKA_DISTRICTS.find((d) => d.name.toLowerCase().includes(lower));
-        if (townHit) {
-          coords = { lat: townHit.lat, lng: townHit.lng };
-        } else {
-          const osmHits = await searchSriLankaPlaces(activePlace);
-          if (osmHits[0]) coords = { lat: osmHits[0].lat, lng: osmHits[0].lng };
+      if (islandwide) {
+        coords = { lat: 7.8731, lng: 80.7718 };
+        setMapZoom(8);
+      } else {
+        setMapZoom(13);
+        if (!coords) {
+          const lower = activePlace.toLowerCase();
+          const townHit =
+            SRI_LANKA_TOWNS.find((t) => t.name.toLowerCase().includes(lower)) ||
+            SRI_LANKA_DISTRICTS.find((d) => d.name.toLowerCase().includes(lower));
+          if (townHit) {
+            coords = { lat: townHit.lat, lng: townHit.lng };
+          } else {
+            const osmHits = await searchSriLankaPlaces(activePlace);
+            if (osmHits[0]) coords = { lat: osmHits[0].lat, lng: osmHits[0].lng };
+          }
         }
       }
 
@@ -126,7 +139,7 @@ export default function ExplorePage() {
         setLiveSearchNotice(
           res.source === 'gemini_google_search'
             ? `Live results from Google AI Studio for "${activePlace}"`
-            : `Showing ${res.items.length} nearby boarding places around "${activePlace}"`
+            : `Showing ${res.items.length} real places across "${activePlace}"`
         );
       } else {
         setLiveSearchNotice(res.error ? `${res.error} — showing matching listings for "${activePlace}"` : '');
@@ -153,12 +166,12 @@ export default function ExplorePage() {
     }));
 
     const filtered = withDist.filter((p) => {
-      if (q) {
+      if (q && !isIslandwideSriLankaQuery(q)) {
         const hay = `${p.name} ${p.city} ${p.district} ${p.addressLabel} ${p.description}`.toLowerCase();
         const closeBy = p.distanceKm != null && p.distanceKm <= 12;
         if (!hay.includes(q) && !closeBy) return false;
       }
-      if (filters.locationLabel && filters.locationLat != null) {
+      if (filters.locationLabel && filters.locationLat != null && !isIslandwideSriLankaQuery(filters.locationLabel)) {
         const labelToken = filters.locationLabel.toLowerCase().split('(')[0].split(',')[0].trim();
         const hay = `${p.name} ${p.city} ${p.district} ${p.addressLabel}`.toLowerCase();
         const closeBy = p.distanceKm != null && p.distanceKm <= 12;
@@ -319,6 +332,7 @@ export default function ExplorePage() {
               <MapExplorer
                 properties={visibleResults}
                 center={mapCenter}
+                zoom={mapZoom}
                 selectedId={selectedMapId}
                 onSelect={setSelectedMapId}
                 onCenterChange={(c) => {

@@ -47,6 +47,14 @@ export default function SriLankaLocationSelect({
   }, [search, open]);
 
   const allLocalLocations = useMemo(() => {
+    const islandItem = {
+      id: 'all-sri-lanka',
+      name: 'Sri Lanka (All 25 Districts)',
+      district: 'Islandwide',
+      lat: 7.8731,
+      lng: 80.7718,
+      kind: 'Country',
+    };
     const townItems = SRI_LANKA_TOWNS.map((t) => ({
       id: `town-${t.name}`,
       name: t.name,
@@ -63,7 +71,7 @@ export default function SriLankaLocationSelect({
       lng: d.lng,
       kind: `${d.province} Province`,
     }));
-    return [...townItems, ...districtItems];
+    return [islandItem, ...townItems, ...districtItems];
   }, []);
 
   const filtered = useMemo(() => {
