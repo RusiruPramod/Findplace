@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatCurrency, formatDateTime } from '../services/geo';
+import { isFirebaseConfigured } from '../config/firebase';
 import { GenderBadge, BookingStatusBadge } from '../components/common/Badges';
 import EmptyState from '../components/common/EmptyState';
 
@@ -28,6 +29,7 @@ export default function AdminDashboardPage() {
     resolveReport,
     updatePlatformSettings,
     importApifyDataset,
+    syncAllPropertiesToFirestore,
     updateSubscriptionPlan,
     updatePremiumService,
     switchDemoRole,
@@ -202,10 +204,23 @@ export default function AdminDashboardPage() {
         {tab === 'approvals' && (
           <div className="space-y-4">
             <div className="card p-4">
-              <p className="text-xs font-bold text-slate-900">Import from Apify Google Maps Dataset URL</p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Paste any Apify dataset JSON URL to import real Sri Lanka boarding places with coordinates directly into Findplace.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-slate-900">Import from Apify Google Maps Dataset URL</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Paste any Apify dataset JSON URL to import real Sri Lanka boarding places with coordinates directly into Findplace.
+                  </p>
+                </div>
+                {isFirebaseConfigured && (
+                  <button
+                    type="button"
+                    onClick={() => syncAllPropertiesToFirestore()}
+                    className="btn-secondary py-1.5 px-3 text-xs"
+                  >
+                    Sync All to Firestore
+                  </button>
+                )}
+              </div>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();

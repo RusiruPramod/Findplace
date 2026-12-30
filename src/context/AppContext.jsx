@@ -1210,6 +1210,17 @@ export function AppProvider({ children }) {
     [addAuditLog, currentUser, showToast]
   );
 
+  const syncAllPropertiesToFirestore = useCallback(async () => {
+    if (!isFirebaseConfigured) {
+      showToast('Firebase is not configured in .env', 'error');
+      return 0;
+    }
+    const list = state.properties;
+    await Promise.all(list.map((p) => syncCollectionIfConfigured('properties', p.id, p)));
+    showToast(`Synced ${list.length} properties to Firestore!`);
+    return list.length;
+  }, [state.properties, showToast]);
+
   const updatePlatformSettings = useCallback(
     (patch) => {
       setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -1292,6 +1303,7 @@ export function AppProvider({ children }) {
     updateSubscription,
     updatePlatformSettings,
     importApifyDataset,
+    syncAllPropertiesToFirestore,
     updateSubscriptionPlan,
   };
 
