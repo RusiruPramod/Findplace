@@ -34,6 +34,7 @@ import { formatCurrency, formatDateTime, formatDistance, haversineDistanceKm } f
 import {
   GenderBadge,
   AvailabilityBadge,
+  WaterStatusBadge,
   VerifiedBadge,
   FeaturedBadge,
   RatingPill,
@@ -52,6 +53,8 @@ export default function PropertyDetailPage() {
     state,
     aiProperties,
     currentUser,
+    guestUnlockedPropertyId,
+    unlockGuestContact,
     userFavourites,
     userFollowing,
     userFollowed,
@@ -240,6 +243,7 @@ export default function PropertyDetailPage() {
           {property.featured && <FeaturedBadge />}
           <GenderBadge gender={property.gender} size="md" />
           <AvailabilityBadge status={property.availability} />
+          <WaterStatusBadge status={property.waterStatus || 'available'} />
           {property.platformVerified && <VerifiedBadge label="Platform Verified" />}
           {property.instantBooking && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200/80">
@@ -331,8 +335,16 @@ export default function PropertyDetailPage() {
                 <p className="mt-0.5 text-sm font-bold text-slate-900">{property.availableRooms} / {property.totalRooms || property.availableRooms}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">Beds Open</p>
-                <p className="mt-0.5 text-sm font-bold text-slate-900">{property.availableBeds}</p>
+                <p className="text-xs text-slate-400">Available Persons</p>
+                <p className="mt-0.5 text-sm font-bold text-slate-900">
+                  {property.availablePersons ?? property.availableBeds ?? 0}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-slate-400">Water Status</p>
+                <p className="mt-0.5 text-sm font-bold capitalize text-slate-900">
+                  {(property.waterStatus || 'available').replace('_', ' ')}
+                </p>
               </div>
             </div>
           </div>
@@ -685,7 +697,7 @@ export default function PropertyDetailPage() {
                   {currentUser ? 'Chat Free with Owner' : 'Sign In to Chat with Owner'}
                 </button>
 
-                {currentUser ? (
+                {currentUser || guestUnlockedPropertyId === property.id ? (
                   <div className="grid grid-cols-2 gap-2">
                     <a
                       href={`tel:${property.contactPhone}`}
@@ -704,6 +716,18 @@ export default function PropertyDetailPage() {
                       WhatsApp
                     </a>
                   </div>
+                ) : !guestUnlockedPropertyId ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockGuestContact(property.id);
+                      showToast('First contact unlocked free! Register free to unlock unlimited contacts.');
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    View 1st Owner Contact Free
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -711,7 +735,7 @@ export default function PropertyDetailPage() {
                     className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-brand-300 bg-brand-50/70 px-3 py-2.5 text-xs font-semibold text-brand-700 hover:bg-brand-100/70"
                   >
                     <Lock className="h-3.5 w-3.5" />
-                    Register free to unlock owner phone &amp; WhatsApp
+                    Register free to unlock more contacts
                   </button>
                 )}
               </div>

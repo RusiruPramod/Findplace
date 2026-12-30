@@ -17,13 +17,14 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { FACILITIES, PROPERTY_TYPES } from '../data/facilities';
+import { FACILITIES, PROPERTY_TYPES, AVAILABILITY_STATUSES, WATER_STATUSES } from '../data/facilities';
 import { COLOMBO_CITIES, SRI_LANKA_DISTRICTS } from '../data/locations';
 import { formatCurrency, formatDate } from '../services/geo';
 import { uploadPropertyMedia } from '../services/store';
 import {
   GenderBadge,
   AvailabilityBadge,
+  WaterStatusBadge,
   BookingStatusBadge,
   VerifiedBadge,
 } from '../components/common/Badges';
@@ -47,8 +48,10 @@ const DEFAULT_FORM = {
   depositAmount: 20000,
   availableRooms: 2,
   availableBeds: 2,
+  availablePersons: 2,
   totalRooms: 2,
   availability: 'available',
+  waterStatus: 'available',
   instantBooking: false,
   facilities: ['wifi', 'study_desk', 'cctv'],
   description: '',
@@ -172,8 +175,10 @@ export default function OwnerDashboardPage() {
       depositAmount: prop.depositAmount || prop.monthlyPrice,
       availableRooms: prop.availableRooms,
       availableBeds: prop.availableBeds,
+      availablePersons: prop.availablePersons ?? prop.availableBeds ?? 1,
       totalRooms: prop.totalRooms || prop.availableRooms,
-      availability: prop.availability,
+      availability: prop.availability || 'available',
+      waterStatus: prop.waterStatus || 'available',
       instantBooking: Boolean(prop.instantBooking),
       facilities: prop.facilities || [],
       description: prop.description || '',
@@ -230,9 +235,14 @@ export default function OwnerDashboardPage() {
       dailyPrice: Number(form.dailyPrice || 0),
       depositAmount: Number(form.depositAmount || 0),
       availableRooms: Number(form.availableRooms),
-      availableBeds: Number(form.availableBeds),
+      availableBeds: Number(form.availablePersons || form.availableBeds),
+      availablePersons: Number(form.availablePersons || form.availableBeds),
       totalRooms: Number(form.totalRooms || form.availableRooms),
-      availability: Number(form.availableBeds) > 0 ? form.availability : 'occupied',
+      availability:
+        form.availability === 'occupied' || Number(form.availablePersons) <= 0
+          ? 'occupied'
+          : form.availability,
+      waterStatus: form.waterStatus || 'available',
       instantBooking: Boolean(form.instantBooking),
       facilities: form.facilities,
       description: form.description.trim(),
@@ -356,6 +366,7 @@ export default function OwnerDashboardPage() {
                       </Link>
                       <GenderBadge gender={prop.gender} />
                       <AvailabilityBadge status={prop.availability} />
+                      <WaterStatusBadge status={prop.waterStatus || 'available'} />
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                           prop.approvalStatus === 'approved'
@@ -729,6 +740,50 @@ export default function OwnerDashboardPage() {
             </div>
 
             <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Availability *</label>
+              <select
+                value={form.availability}
+                onChange={(e) => setForm({ ...form, availability: e.target.value })}
+                className="input-field"
+              >
+                {AVAILABILITY_STATUSES.map((a) => (
+                  <option key={a.value} value={a.value}>{a.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Water Current Status *</label>
+              <select
+                value={form.waterStatus}
+                onChange={(e) => setForm({ ...form, waterStatus: e.target.value })}
+                className="input-field"
+              >
+                {WATER_STATUSES.map((w) => (
+                  <option key={w.value} value={w.value}>{w.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Number of Available Persons *</label>
+              <input
+                type="number"
+                required
+                min="0"
+                value={form.availablePersons}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    availablePersons: e.target.value,
+                    availableBeds: e.target.value,
+                  })
+                }
+                className="input-field"
+              />
+            </div>
+
+            <div>
               <label className="mb-1 block text-xs font-bold text-slate-600">Available Rooms</label>
               <input
                 type="number"
@@ -739,13 +794,12 @@ export default function OwnerDashboardPage() {
               />
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">Available Beds</label>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-bold text-slate-600">Formatted Street Address</label>
               <input
-                type="number"
-                min="0"
-                value={form.availableBeds}
-                onChange={(e) => setForm({ ...form, availableBeds: e.target.value })}
+                value={form.addressLabel}
+                onChange={(e) => setForm({ ...form, addressLabel: e.target.value })}
+                placeholder="e.g., 42 Reid Avenue, Colombo 07"
                 className="input-field"
               />
             </div>

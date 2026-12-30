@@ -21,6 +21,9 @@ const EMPTY_FILTERS = {
   university: '',
   propertyType: 'all',
   occupancy: 'all',
+  availability: 'all',
+  minPersons: 0,
+  waterStatus: 'all',
   minPrice: '',
   maxPrice: '',
   maxDistance: 0,
@@ -97,6 +100,9 @@ export default function ExplorePage() {
       if (filters.district !== 'all' && p.district !== filters.district) return false;
       if (filters.propertyType !== 'all' && p.propertyType !== filters.propertyType) return false;
       if (filters.occupancy !== 'all' && p.occupancy !== filters.occupancy) return false;
+      if (filters.availability !== 'all' && p.availability !== filters.availability) return false;
+      if (filters.minPersons > 0 && (p.availablePersons ?? p.availableBeds ?? 0) < filters.minPersons) return false;
+      if (filters.waterStatus !== 'all' && (p.waterStatus || 'available') !== filters.waterStatus) return false;
       if (filters.minPrice !== '' && p.monthlyPrice < Number(filters.minPrice)) return false;
       if (filters.maxPrice !== '' && p.monthlyPrice > Number(filters.maxPrice)) return false;
       if (filters.maxDistance > 0 && p.distanceKm != null && p.distanceKm > filters.maxDistance) return false;

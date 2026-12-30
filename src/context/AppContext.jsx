@@ -15,6 +15,8 @@ import {
   updateDocIfConfigured,
   deleteDocIfConfigured,
   fetchRemoteCollection,
+  subscribeBoardingListings,
+  saveBoardingListingToFirestore,
 } from '../services/store';
 import { createPropertySlug, encodeGeohash, getBrowserLocation } from '../services/geo';
 
@@ -22,6 +24,7 @@ const AppContext = createContext(null);
 const CURRENT_USER_KEY = 'findplace_current_user_v1';
 const LANGUAGE_KEY = 'findplace_lang_v1';
 const AUTO_LOC_KEY = 'findplace_auto_loc_v1';
+const GUEST_CONTACT_KEY = 'findplace_guest_contact_v1';
 
 export function AppProvider({ children }) {
   const [state, setState] = useState(() => loadLocalState());
@@ -52,6 +55,25 @@ export function AppProvider({ children }) {
   const [userLocation, setUserLocation] = useState(null);
   const [locatingUser, setLocatingUser] = useState(false);
   const [aiProperties, setAiProperties] = useState([]);
+  const [guestUnlockedPropertyId, setGuestUnlockedPropertyId] = useState(() => {
+    try {
+      return localStorage.getItem(GUEST_CONTACT_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const unlockGuestContact = useCallback((propertyId) => {
+    setGuestUnlockedPropertyId((prev) => {
+      if (prev) return prev;
+      try {
+        localStorage.setItem(GUEST_CONTACT_KEY, propertyId);
+      } catch {
+        // Ignore
+      }
+      return propertyId;
+    });
+  }, []);
 
   const addDiscoveredProperties = useCallback((items) => {
     if (!Array.isArray(items) || items.length === 0) return;
@@ -94,6 +116,15 @@ export function AppProvider({ children }) {
       }));
     })();
 
+    const unsubListings = subscribeBoardingListings((remoteListings) => {
+      if (!active || !remoteListings || remoteListings.length === 0) return;
+      setState((prev) => {
+        const mergedMap = new Map(prev.properties.map((p) => [p.id, p]));
+        remoteListings.forEach((item) => mergedMap.set(item.id, item));
+        return { ...prev, properties: Array.from(mergedMap.values()) };
+      });
+    });
+
     const unsub = onAuthStateChanged(auth, (fbUser) => {
       if (fbUser) {
         setState((prev) => {
@@ -117,6 +148,7 @@ export function AppProvider({ children }) {
 
     return () => {
       active = false;
+      unsubListings();
       unsub();
     };
   }, []);
@@ -619,6 +651,7 @@ export function AppProvider({ children }) {
         properties: [newProperty, ...prev.properties],
       }));
       syncCollectionIfConfigured('properties', id, newProperty);
+      saveBoardingListingToFirestore(id, newProperty, true);
       addNotification(
         'user-admin-1',
         'New property awaiting approval',
@@ -682,6 +715,7 @@ export function AppProvider({ children }) {
           updatedAt: now,
         };
         updateDocIfConfigured('properties', propertyId, { ...patch, monthlyPrice: newPrice, priceHistory, updatedAt: now });
+        saveBoardingListingToFirestore(propertyId, updated, false);
         return {
           ...prev,
           properties: prev.properties.map((p) => (p.id === propertyId ? updated : p)),
@@ -699,6 +733,7 @@ export function AppProvider({ children }) {
         properties: prev.properties.filter((p) => p.id !== propertyId),
       }));
       deleteDocIfConfigured('properties', propertyId);
+      deleteDocIfConfigured('boardingListings', propertyId);
       showToast('Listing removed', 'info');
     },
     [showToast]
@@ -1255,6 +1290,8 @@ export function AppProvider({ children }) {
     detectUserLocation,
     aiProperties,
     addDiscoveredProperties,
+    guestUnlockedPropertyId,
+    unlockGuestContact,
     toast,
     showToast,
     authModalOpen,

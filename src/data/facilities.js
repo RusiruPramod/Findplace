@@ -1,7 +1,19 @@
 export const GENDER_TYPES = [
   { value: 'male', label: 'Male', short: 'Male' },
   { value: 'female', label: 'Female', short: 'Female' },
-  { value: 'both', label: 'Both (Mixed)', short: 'Both' },
+  { value: 'both', label: 'Mixed / Both', short: 'Mixed' },
+];
+
+export const AVAILABILITY_STATUSES = [
+  { value: 'available', label: 'Available' },
+  { value: 'limited', label: 'Limited Availability' },
+  { value: 'occupied', label: 'Fully Booked' },
+];
+
+export const WATER_STATUSES = [
+  { value: 'available', label: 'Available' },
+  { value: 'limited', label: 'Limited Supply' },
+  { value: 'not_available', label: 'Not Available' },
 ];
 
 export const PROPERTY_TYPES = [

@@ -5,6 +5,8 @@ import {
   PROPERTY_TYPES,
   OCCUPANCY_TYPES,
   DISTANCE_OPTIONS,
+  AVAILABILITY_STATUSES,
+  WATER_STATUSES,
 } from '../../data/facilities';
 import { SRI_LANKA_DISTRICTS, UNIVERSITIES } from '../../data/locations';
 import { useApp } from '../../context/AppContext';
@@ -258,6 +260,51 @@ export default function FilterPanel({ filters, onChange, onReset }) {
             <option value="daily">Daily stays</option>
           </select>
         </div>
+      </div>
+
+      {/* Availability, Min Persons & Water Status */}
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Availability</label>
+          <select
+            value={filters.availability || 'all'}
+            onChange={(e) => onChange({ availability: e.target.value })}
+            className="input-field py-2 text-xs"
+          >
+            <option value="all">All statuses</option>
+            {AVAILABILITY_STATUSES.map((a) => (
+              <option key={a.value} value={a.value}>{a.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Persons</label>
+          <select
+            value={filters.minPersons || 0}
+            onChange={(e) => onChange({ minPersons: Number(e.target.value) })}
+            className="input-field py-2 text-xs"
+          >
+            <option value={0}>Any</option>
+            <option value={1}>1+ person</option>
+            <option value={2}>2+ persons</option>
+            <option value={3}>3+ persons</option>
+            <option value={5}>5+ persons</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Water Supply</label>
+        <select
+          value={filters.waterStatus || 'all'}
+          onChange={(e) => onChange({ waterStatus: e.target.value })}
+          className="input-field py-2 text-xs"
+        >
+          <option value="all">Any water status</option>
+          {WATER_STATUSES.map((w) => (
+            <option key={w.value} value={w.value}>{w.label}</option>
+          ))}
+        </select>
       </div>
 
       {/* Toggles */}

@@ -2,14 +2,16 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MapPin, BedDouble, ArrowRight, BadgeCheck, Navigation } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { GenderBadge, FeaturedBadge, AvailabilityBadge, RatingPill } from '../common/Badges';
+import { GenderBadge, FeaturedBadge, AvailabilityBadge, WaterStatusBadge, RatingPill } from '../common/Badges';
 import { formatCurrency, formatDistance } from '../../services/geo';
+import { estimateTravelTimeMinutes, formatTravelTime } from '../../services/googlePlaces';
 import { buildPropertyPlaceholder, handleImageError } from '../../utils/imageFallback';
 
 export default function PropertyCard({ property, distanceKm, compact = false, onSelect }) {
   const { userFavourites, toggleFavourite, t } = useApp();
   const isSaved = userFavourites.includes(property.id);
   const coverImage = property.images?.[0] || buildPropertyPlaceholder(property.name);
+  const travelMins = distanceKm != null ? estimateTravelTimeMinutes(distanceKm, 'driving') : null;
 
   return (
     <article
@@ -74,18 +76,19 @@ export default function PropertyCard({ property, distanceKm, compact = false, on
               <span>·</span>
               <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-brand-600">
                 <Navigation className="h-3 w-3" />
-                {formatDistance(distanceKm)}
+                {formatDistance(distanceKm)} ({formatTravelTime(travelMins)})
               </span>
             </>
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <AvailabilityBadge status={property.availability} />
+          <WaterStatusBadge status={property.waterStatus || 'available'} />
           {property.ownerVerified && (
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700">
               <BadgeCheck className="h-3.5 w-3.5" />
-              Verified owner
+              Verified
             </span>
           )}
         </div>
@@ -95,8 +98,8 @@ export default function PropertyCard({ property, distanceKm, compact = false, on
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <BedDouble className="h-3.5 w-3.5 text-slate-400" />
             <span>
-              {property.availableBeds > 0
-                ? `${property.availableBeds} ${t.common.bedsLeft} open`
+              {(property.availablePersons ?? property.availableBeds ?? 0) > 0
+                ? `${property.availablePersons ?? property.availableBeds} person(s) open`
                 : 'Waitlist open'}
             </span>
           </div>

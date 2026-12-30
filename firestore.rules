@@ -24,6 +24,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /boardingListings/{listingId} {
+      allow read: if resource.data.approvalStatus == 'approved'
+                  || isOwnerOf(resource.data.providerId)
+                  || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.providerId == request.auth.uid;
+      allow update: if isOwnerOf(resource.data.providerId) || isAdmin();
+      allow delete: if isOwnerOf(resource.data.providerId) || isAdmin();
+    }
+
     match /properties/{propertyId} {
       allow read: if resource.data.approvalStatus == 'approved'
                   || isOwnerOf(resource.data.ownerId)

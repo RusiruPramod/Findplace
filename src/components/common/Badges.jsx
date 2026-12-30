@@ -41,15 +41,30 @@ export function FeaturedBadge() {
 }
 
 export function AvailabilityBadge({ status }) {
-  const isAvailable = status === 'available';
+  const styles = {
+    available: { wrap: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500', label: 'Available' },
+    limited: { wrap: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500', label: 'Limited Availability' },
+    occupied: { wrap: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400', label: 'Fully Booked' },
+  };
+  const meta = styles[status] || styles.available;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-        isAvailable ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-      }`}
-    >
-      <span className={`h-1.5 w-1.5 rounded-full ${isAvailable ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-      {isAvailable ? 'Available' : 'Fully Occupied'}
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.wrap}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+      {meta.label}
+    </span>
+  );
+}
+
+export function WaterStatusBadge({ status = 'available' }) {
+  const styles = {
+    available: { wrap: 'bg-sky-50 text-sky-700', label: 'Water: Available' },
+    limited: { wrap: 'bg-amber-50 text-amber-700', label: 'Water: Limited' },
+    not_available: { wrap: 'bg-rose-50 text-rose-700', label: 'Water: Not Available' },
+  };
+  const meta = styles[status] || styles.available;
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${meta.wrap}`}>
+      {meta.label}
     </span>
   );
 }

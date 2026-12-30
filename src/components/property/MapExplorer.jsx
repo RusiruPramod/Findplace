@@ -6,14 +6,18 @@ import { MapPin, Navigation, ArrowRight, LocateFixed } from 'lucide-react';
 import { googleMapsApiKey, isGoogleMapsConfigured } from '../../config/firebase';
 import { UNIVERSITIES } from '../../data/locations';
 import { formatCurrency, formatDistance, haversineDistanceKm } from '../../services/geo';
-import { GenderBadge, RatingPill } from '../common/Badges';
+import { estimateTravelTimeMinutes, formatTravelTime } from '../../services/googlePlaces';
+import { GenderBadge, AvailabilityBadge, WaterStatusBadge, RatingPill } from '../common/Badges';
 import { buildPropertyPlaceholder, handleImageError } from '../../utils/imageFallback';
 import LocationPromptModal from './LocationPromptModal';
+
+const GOOGLE_LIBS = ['places'];
 
 function GoogleMapInner({ properties, center, selectedId, onSelect }) {
   const { isLoaded } = useJsApiLoader({
     id: 'findplace-google-maps',
     googleMapsApiKey,
+    libraries: GOOGLE_LIBS,
   });
 
   if (!isLoaded) {
@@ -203,6 +207,7 @@ function FreeOpenStreetMap({
 
   const selected = properties.find((p) => p.id === selectedId);
   const selectedDist = selected ? haversineDistanceKm(center.lat, center.lng, selected.lat, selected.lng) : null;
+  const selectedTravelMins = selectedDist != null ? estimateTravelTimeMinutes(selectedDist, 'driving') : null;
 
   return (
     <div className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-[#EDF3F9] ${heightClass}`}>
@@ -248,16 +253,24 @@ function FreeOpenStreetMap({
                     ✕
                   </button>
                 </div>
-                <div className="mt-1 flex items-center gap-1.5">
+                <div className="mt-1 flex flex-wrap items-center gap-1">
                   <GenderBadge gender={selected.gender} />
+                  <AvailabilityBadge status={selected.availability} />
+                  <WaterStatusBadge status={selected.waterStatus || 'available'} />
                   <RatingPill rating={selected.rating} />
                 </div>
-                {selectedDist != null && (
-                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                    <Navigation className="h-3 w-3 text-brand-600" />
-                    {formatDistance(selectedDist)} from pin
-                  </p>
-                )}
+                <p className="mt-1 text-[11px] font-medium text-slate-500">
+                  {selected.availablePersons ?? selected.availableBeds ?? 0} person(s) open
+                  {selectedDist != null && (
+                    <>
+                      {' · '}
+                      <span className="inline-flex items-center gap-0.5 text-brand-700 font-semibold">
+                        <Navigation className="h-3 w-3" />
+                        {formatDistance(selectedDist)} ({formatTravelTime(selectedTravelMins)})
+                      </span>
+                    </>
+                  )}
+                </p>
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-brand-700">
