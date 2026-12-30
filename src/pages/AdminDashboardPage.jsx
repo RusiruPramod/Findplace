@@ -15,6 +15,8 @@ import {
 import { useApp } from '../context/AppContext';
 import { formatCurrency, formatDateTime } from '../services/geo';
 import { isFirebaseConfigured } from '../config/firebase';
+import { categorizeListing, detectDuplicateCandidates, ACCOMMODATION_CATEGORIES } from '../services/categorizer';
+import { SRI_LANKA_DISTRICTS } from '../data/locations';
 import { GenderBadge, BookingStatusBadge } from '../components/common/Badges';
 import EmptyState from '../components/common/EmptyState';
 
@@ -46,6 +48,24 @@ export default function AdminDashboardPage() {
   const [apifyUrl, setApifyUrl] = useState('');
   const [importingApify, setImportingApify] = useState(false);
   const [apifyErr, setApifyErr] = useState('');
+  const [catFilterProvince, setCatFilterProvince] = useState('all');
+  const [catFilterSource, setCatFilterSource] = useState('all');
+  const [catFilterStatus, setCatFilterStatus] = useState('all');
+
+  const categorizedListings = useMemo(
+    () => state.properties.map((p) => categorizeListing(p)),
+    [state.properties]
+  );
+
+  const duplicateCandidates = useMemo(
+    () => detectDuplicateCandidates(state.properties),
+    [state.properties]
+  );
+
+  const provinces = useMemo(
+    () => Array.from(new Set(SRI_LANKA_DISTRICTS.map((d) => `${d.province} Province`))),
+    []
+  );
 
   const pendingProps = useMemo(
     () => state.properties.filter((p) => p.approvalStatus === 'pending'),
@@ -107,6 +127,7 @@ export default function AdminDashboardPage() {
   const tabs = [
     { id: 'overview', label: 'Overview & Analytics', icon: BarChart3 },
     { id: 'approvals', label: `Properties (${pendingProps.length} pending)`, icon: Building2 },
+    { id: 'pipeline', label: `Categorizer & Sources (${duplicateCandidates.length} dup)`, icon: CheckCircle2 },
     { id: 'owners', label: `Owners & Users (${state.users.length})`, icon: Users },
     { id: 'reports', label: `Reports (${openReports.length})`, icon: Flag },
     { id: 'settings', label: 'Revenue & Settings', icon: Settings },
@@ -292,6 +313,149 @@ export default function AdminDashboardPage() {
               </div>
             ))}
             </div>
+          </div>
+        )}
+
+        {tab === 'pipeline' && (
+          <div className="space-y-6">
+            {/* Summary cards */}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="card p-4">
+                <p className="text-xs font-semibold text-slate-500">Auto-Collected (Apify/Google)</p>
+                <p className="mt-1 text-xl font-extrabold text-slate-900">
+                  {categorizedListings.filter((l) => l.dataSource.type !== 'owner').length}
+                </p>
+              </div>
+              <div className="card p-4">
+                <p className="text-xs font-semibold text-slate-500">Manual Owner Listings</p>
+                <p className="mt-1 text-xl font-extrabold text-slate-900">
+                  {categorizedListings.filter((l) => l.dataSource.type === 'owner').length}
+                </p>
+              </div>
+              <div className="card p-4">
+                <p className="text-xs font-semibold text-slate-500">Unclassified / Review</p>
+                <p className="mt-1 text-xl font-extrabold text-amber-600">
+                  {categorizedListings.filter((l) => l.classification.needsAdminReview).length}
+                </p>
+              </div>
+              <div className="card p-4">
+                <p className="text-xs font-semibold text-slate-500">Duplicate Candidates</p>
+                <p className="mt-1 text-xl font-extrabold text-rose-600">{duplicateCandidates.length}</p>
+              </div>
+            </div>
+
+            {/* Filters */}
+            <div className="card flex flex-wrap items-center gap-3 p-4">
+              <select
+                value={catFilterProvince}
+                onChange={(e) => setCatFilterProvince(e.target.value)}
+                className="input-field w-auto py-1.5 text-xs"
+              >
+                <option value="all">All Provinces (9)</option>
+                {provinces.map((pr) => (
+                  <option key={pr} value={pr}>{pr}</option>
+                ))}
+                <option value="Unclassified">Unclassified</option>
+              </select>
+
+              <select
+                value={catFilterSource}
+                onChange={(e) => setCatFilterSource(e.target.value)}
+                className="input-field w-auto py-1.5 text-xs"
+              >
+                <option value="all">All Sources</option>
+                <option value="apify_google_maps">Apify / Google Maps</option>
+                <option value="owner">Manual Owner</option>
+                <option value="gemini_google">Gemini AI</option>
+                <option value="osm_places">OpenStreetMap</option>
+              </select>
+
+              <select
+                value={catFilterStatus}
+                onChange={(e) => setCatFilterStatus(e.target.value)}
+                className="input-field w-auto py-1.5 text-xs"
+              >
+                <option value="all">All Classification Status</option>
+                <option value="classified">Classified</option>
+                <option value="unclassified">Needs Review</option>
+              </select>
+            </div>
+
+            {/* Categorized table */}
+            <div className="card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-100 bg-slate-50 text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">Listing</th>
+                      <th className="px-4 py-3">Province / District</th>
+                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3">Gender</th>
+                      <th className="px-4 py-3">Source</th>
+                      <th className="px-4 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {categorizedListings
+                      .filter(
+                        (l) =>
+                          (catFilterProvince === 'all' || l.province === catFilterProvince) &&
+                          (catFilterSource === 'all' || l.dataSource.type === catFilterSource) &&
+                          (catFilterStatus === 'all' || l.classification.status === catFilterStatus)
+                      )
+                      .map((l) => {
+                        const catLabel =
+                          ACCOMMODATION_CATEGORIES.find((c) => c.value === l.category.accommodationType)?.label ||
+                          l.category.accommodationType;
+                        return (
+                          <tr key={l.id}>
+                            <td className="px-4 py-3">
+                              <p className="font-bold text-slate-900">{l.name}</p>
+                              <p className="text-[11px] text-slate-400">{l.location.city}</p>
+                            </td>
+                            <td className="px-4 py-3 text-slate-600">
+                              {l.province} · <span className="font-semibold">{l.district}</span>
+                            </td>
+                            <td className="px-4 py-3 text-slate-700">{catLabel}</td>
+                            <td className="px-4 py-3 capitalize">{l.category.genderPreference.replace('_', ' ')}</td>
+                            <td className="px-4 py-3 text-[11px] font-semibold text-brand-700">{l.dataSource.type}</td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  l.classification.needsAdminReview
+                                    ? 'bg-amber-50 text-amber-700'
+                                    : 'bg-emerald-50 text-emerald-700'
+                                }`}
+                              >
+                                {l.classification.status}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Duplicate Candidates */}
+            {duplicateCandidates.length > 0 && (
+              <div className="card p-5">
+                <h3 className="text-sm font-bold text-slate-900">Duplicate Candidates for Review</h3>
+                <div className="mt-3 space-y-2">
+                  {duplicateCandidates.map((dup) => (
+                    <div key={dup.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50/60 px-4 py-2.5 text-xs">
+                      <div>
+                        <span className="font-bold text-slate-900">{dup.aName}</span> ↔{' '}
+                        <span className="font-bold text-slate-900">{dup.bName}</span>{' '}
+                        <span className="text-slate-500">({dup.city})</span>
+                      </div>
+                      <span className="font-semibold text-rose-700">{dup.signals.join(' · ')}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

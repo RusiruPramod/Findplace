@@ -167,9 +167,12 @@ export default function ExplorePage() {
 
     const filtered = withDist.filter((p) => {
       if (q && !isIslandwideSriLankaQuery(q)) {
-        const hay = `${p.name} ${p.city} ${p.district} ${p.addressLabel} ${p.description}`.toLowerCase();
+        const provinceMatch = SRI_LANKA_DISTRICTS.filter((d) => `${d.province} province`.toLowerCase().includes(q) || d.province.toLowerCase() === q)
+          .map((d) => d.name.toLowerCase());
+        const hay = `${p.name} ${p.city} ${p.district} ${p.province || ''} ${p.addressLabel} ${p.description}`.toLowerCase();
         const closeBy = p.distanceKm != null && p.distanceKm <= 12;
-        if (!hay.includes(q) && !closeBy) return false;
+        const inMatchedProvince = provinceMatch.length > 0 && provinceMatch.includes((p.district || '').toLowerCase());
+        if (!hay.includes(q) && !closeBy && !inMatchedProvince) return false;
       }
       if (filters.locationLabel && filters.locationLat != null && !isIslandwideSriLankaQuery(filters.locationLabel)) {
         const labelToken = filters.locationLabel.toLowerCase().split('(')[0].split(',')[0].trim();

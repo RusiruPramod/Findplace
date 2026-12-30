@@ -19,6 +19,7 @@ import {
   saveBoardingListingToFirestore,
 } from '../services/store';
 import { createPropertySlug, encodeGeohash, getBrowserLocation } from '../services/geo';
+import { categorizeListing } from '../services/categorizer';
 
 const AppContext = createContext(null);
 const CURRENT_USER_KEY = 'findplace_current_user_v1';
@@ -628,7 +629,7 @@ export function AppProvider({ children }) {
       const id = `prop-${Date.now()}`;
       const now = new Date().toISOString();
       const approvalStatus = state.settings.requireApprovalForNewListings ? 'pending' : 'approved';
-      const newProperty = {
+      const newProperty = categorizeListing({
         ...payload,
         id,
         slug: `${createPropertySlug(payload.name)}-${id.slice(-4)}`,
@@ -638,6 +639,7 @@ export function AppProvider({ children }) {
         ownerVerified: Boolean(currentUser.ownerVerified),
         platformVerified: approvalStatus === 'approved',
         approvalStatus,
+        source: 'owner',
         rating: 0,
         reviewCount: 0,
         views: 0,
@@ -645,7 +647,7 @@ export function AppProvider({ children }) {
         priceHistory: [{ price: Number(payload.monthlyPrice), updatedAt: now, note: 'Initial listing price' }],
         createdAt: now,
         updatedAt: now,
-      };
+      });
       setState((prev) => ({
         ...prev,
         properties: [newProperty, ...prev.properties],

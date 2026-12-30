@@ -1,0 +1,12 @@
+{
+  "name": "findplace-functions",
+  "description": "Firebase Cloud Functions backend for FindPlace Sri Lanka",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^5.1.1"
+  }
+}

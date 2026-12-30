@@ -96,5 +96,22 @@ service cloud.firestore {
     match /auditLogs/{logId} {
       allow read, create: if isAdmin();
     }
+
+    match /searchCache/{cacheId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
+    match /scraperJobs/{jobId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /dataSources/{sourceId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /collectionLogs/{logId} {
+      allow read, write: if isAdmin();
+    }
   }
 }
