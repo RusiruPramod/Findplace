@@ -2,9 +2,11 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, LayoutGrid, Map as MapIcon, X, Lock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { UNIVERSITIES } from '../data/locations';
+import { UNIVERSITIES, SRI_LANKA_TOWNS, SRI_LANKA_DISTRICTS } from '../data/locations';
 import { SORT_OPTIONS } from '../data/facilities';
 import { haversineDistanceKm } from '../services/geo';
+import { searchSriLankaPlaces } from '../services/geocoding';
+import { findBoardingPlacesWithGemini } from '../services/geminiPlaces';
 import PropertyCard from '../components/property/PropertyCard';
 import FilterPanel from '../components/property/FilterPanel';
 import MapExplorer from '../components/property/MapExplorer';
@@ -36,12 +38,14 @@ const EMPTY_FILTERS = {
 };
 
 export default function ExplorePage() {
-  const { state, aiProperties, currentUser, openAuthModal, autoLocationEnabled, userLocation } = useApp();
+  const { state, aiProperties, addDiscoveredProperties, currentUser, openAuthModal, autoLocationEnabled, userLocation } = useApp();
   const [searchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState('list');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selectedMapId, setSelectedMapId] = useState(null);
   const [mapCenter, setMapCenter] = useState(BRAND.defaultCenter);
+  const [liveSearching, setLiveSearching] = useState(false);
+  const [liveSearchNotice, setLiveSearchNotice] = useState('');
 
   const [filters, setFilters] = useState(() => {
     const budget = searchParams.get('budget') || '';
@@ -77,7 +81,64 @@ export default function ExplorePage() {
   const resetFilters = () => {
     setFilters(EMPTY_FILTERS);
     setMapCenter(BRAND.defaultCenter);
+    setLiveSearchNotice('');
   };
+
+  // Real-time search: when user types a place or picks a Sri Lanka location,
+  // geocode it, center map, and query Google AI Studio (Gemini) + OSM for nearby boardings.
+  useEffect(() => {
+    const activePlace = (filters.locationLabel || filters.q || '').trim();
+    if (activePlace.length < 2) {
+      setLiveSearchNotice('');
+      return undefined;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLiveSearching(true);
+      setLiveSearchNotice(`Searching nearby boarding houses in "${activePlace}"...`);
+
+      let coords =
+        filters.locationLat != null && filters.locationLng != null
+          ? { lat: filters.locationLat, lng: filters.locationLng }
+          : null;
+
+      if (!coords) {
+        const lower = activePlace.toLowerCase();
+        const townHit =
+          SRI_LANKA_TOWNS.find((t) => t.name.toLowerCase().includes(lower)) ||
+          SRI_LANKA_DISTRICTS.find((d) => d.name.toLowerCase().includes(lower));
+        if (townHit) {
+          coords = { lat: townHit.lat, lng: townHit.lng };
+        } else {
+          const osmHits = await searchSriLankaPlaces(activePlace);
+          if (osmHits[0]) coords = { lat: osmHits[0].lat, lng: osmHits[0].lng };
+        }
+      }
+
+      if (cancelled) return;
+      if (coords) setMapCenter(coords);
+
+      const res = await findBoardingPlacesWithGemini(activePlace, coords);
+      if (cancelled) return;
+      if (res.items.length > 0) {
+        addDiscoveredProperties(res.items);
+        setLiveSearchNotice(
+          res.source === 'gemini_google_search'
+            ? `Live results from Google AI Studio for "${activePlace}"`
+            : `Showing ${res.items.length} nearby boarding places around "${activePlace}"`
+        );
+      } else {
+        setLiveSearchNotice(res.error ? `${res.error} — showing matching listings for "${activePlace}"` : '');
+      }
+      setLiveSearching(false);
+    }, 550);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [filters.q, filters.locationLabel, filters.locationLat, filters.locationLng, addDiscoveredProperties]);
 
   const results = useMemo(() => {
     const approved = [
@@ -94,7 +155,14 @@ export default function ExplorePage() {
     const filtered = withDist.filter((p) => {
       if (q) {
         const hay = `${p.name} ${p.city} ${p.district} ${p.addressLabel} ${p.description}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        const closeBy = p.distanceKm != null && p.distanceKm <= 12;
+        if (!hay.includes(q) && !closeBy) return false;
+      }
+      if (filters.locationLabel && filters.locationLat != null) {
+        const labelToken = filters.locationLabel.toLowerCase().split('(')[0].split(',')[0].trim();
+        const hay = `${p.name} ${p.city} ${p.district} ${p.addressLabel}`.toLowerCase();
+        const closeBy = p.distanceKm != null && p.distanceKm <= 12;
+        if (!hay.includes(labelToken) && !closeBy) return false;
       }
       if (filters.gender !== 'all' && p.gender !== filters.gender) return false;
       if (filters.district !== 'all' && p.district !== filters.district) return false;
@@ -210,6 +278,10 @@ export default function ExplorePage() {
         <p>
           Showing <span className="font-bold text-slate-900">{results.length}</span> boarding{' '}
           {results.length === 1 ? 'place' : 'places'}
+          {liveSearching && <span className="ml-2 font-semibold text-brand-600">· Searching live...</span>}
+          {!liveSearching && liveSearchNotice && (
+            <span className="ml-2 font-medium text-brand-600">· {liveSearchNotice}</span>
+          )}
           {filters.university && (
             <>
               {' '}

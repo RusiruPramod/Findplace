@@ -54,15 +54,23 @@ export default function HomePage() {
 
   const fetchedResults = useMemo(() => {
     if (!hasSearched) return [];
+    const labelToken = activeLabel.toLowerCase().split('(')[0].split(',')[0].trim();
     return approvedProperties
       .filter((p) => genderFilter === 'all' || p.gender === genderFilter)
       .map((p) => ({
         ...p,
         distanceKm: haversineDistanceKm(mapCenter.lat, mapCenter.lng, p.lat, p.lng),
       }))
-      .filter((p) => p.distanceKm == null || p.distanceKm <= 35)
+      .filter((p) => {
+        const within12Km = p.distanceKm != null && p.distanceKm <= 12;
+        const textMatch =
+          labelToken &&
+          labelToken !== 'selected map point' &&
+          `${p.city} ${p.district} ${p.addressLabel} ${p.name}`.toLowerCase().includes(labelToken);
+        return within12Km || textMatch;
+      })
       .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
-  }, [approvedProperties, hasSearched, mapCenter, genderFilter]);
+  }, [approvedProperties, hasSearched, mapCenter, genderFilter, activeLabel]);
 
   const triggerMapSearch = async (center, label = 'Selected location') => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -78,9 +86,13 @@ export default function HomePage() {
       const res = await findBoardingPlacesWithGemini(label, center);
       if (res.items.length > 0) {
         addDiscoveredProperties(res.items);
-        setAiStatus(`Found ${res.items.length} places via Gemini + Google`);
+        setAiStatus(
+          res.source === 'gemini_google_search'
+            ? `Found ${res.items.length} places via Google AI Studio`
+            : `Found ${res.items.length} nearby places (${res.error || 'OpenStreetMap'})`
+        );
       } else if (res.error) {
-        setAiStatus(`Directory results shown (Gemini: ${res.error})`);
+        setAiStatus(`${res.error} — showing nearby Firestore & map listings`);
       }
       setIsSearching(false);
       setHasSearched(true);
@@ -277,7 +289,7 @@ export default function HomePage() {
                   {fetchedResults.length} boarding {fetchedResults.length === 1 ? 'place' : 'places'} near{' '}
                   <span className="text-brand-600">{activeLabel}</span>
                 </h3>
-                <p className="text-xs text-slate-500">Sorted by closest distance within 35 km of your selected location.</p>
+                <p className="text-xs text-slate-500">Sorted by closest distance within 12 km of {activeLabel}.</p>
               </div>
               <button type="button" onClick={resetSearch} className="btn-secondary py-1.5 px-3 text-xs">
                 Hide results
@@ -286,7 +298,7 @@ export default function HomePage() {
 
             {fetchedResults.length === 0 ? (
               <div className="card p-8 text-center">
-                <p className="text-sm font-bold text-slate-800">No listings within 35 km of {activeLabel} yet.</p>
+                <p className="text-sm font-bold text-slate-800">No listings within 12 km of {activeLabel} yet.</p>
                 <p className="mt-1 text-xs text-slate-500">Try another town or browse all Sri Lanka listings in Explore.</p>
                 <button
                   type="button"
