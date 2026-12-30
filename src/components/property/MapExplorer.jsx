@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import L from 'leaflet';
 import { GoogleMap, useJsApiLoader, MarkerF, InfoWindowF } from '@react-google-maps/api';
-import { MapPin, Navigation, ZoomIn, ZoomOut, GraduationCap, ArrowRight, LocateFixed } from 'lucide-react';
+import { MapPin, Navigation, ArrowRight, LocateFixed } from 'lucide-react';
 import { googleMapsApiKey, isGoogleMapsConfigured } from '../../config/firebase';
 import { UNIVERSITIES } from '../../data/locations';
 import { formatCurrency, formatDistance, haversineDistanceKm } from '../../services/geo';
@@ -69,140 +70,165 @@ function GoogleMapInner({ properties, center, selectedId, onSelect }) {
 }
 
 /**
- * Interactive Colombo vector pin map fallback when VITE_GOOGLE_MAPS_API_KEY is not set.
- * Projects real lat/lng coordinates with zoom, university landmarks, clickable price pins, and preview card.
+ * FREE Real Street Map powered by Leaflet + OpenStreetMap tiles.
+ * Displays stored boarding lat/lng coordinates with price pins, university landmarks,
+ * clickable map re-centering, and a rich preview card with Google Maps Directions deep link.
+ * Zero billing or API key required!
  */
-function InteractiveColomboMap({ properties, center, selectedId, onSelect, heightClass = 'h-[480px]', onCenterChange }) {
-  const [zoom, setZoom] = useState(1);
+function FreeOpenStreetMap({
+  properties,
+  center,
+  selectedId,
+  onSelect,
+  heightClass = 'h-[480px]',
+  onCenterChange,
+}) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const markersLayerRef = useRef(null);
   const [directionsTarget, setDirectionsTarget] = useState(null);
 
-  const bounds = useMemo(() => {
-    const lats = properties.map((p) => p.lat).concat([center.lat, 6.79, 6.94]);
-    const lngs = properties.map((p) => p.lng).concat([center.lng, 79.84, 79.98]);
-    const minLat = Math.min(...lats) - 0.015;
-    const maxLat = Math.max(...lats) + 0.015;
-    const minLng = Math.min(...lngs) - 0.015;
-    const maxLng = Math.max(...lngs) + 0.015;
-    return { minLat, maxLat, minLng, maxLng };
-  }, [properties, center]);
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
 
-  const project = (lat, lng) => {
-    const xRaw = ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng || 0.01)) * 100;
-    const yRaw = ((bounds.maxLat - lat) / (bounds.maxLat - bounds.minLat || 0.01)) * 100;
-    const x = 50 + (xRaw - 50) * zoom;
-    const y = 50 + (yRaw - 50) * zoom;
-    return { left: `${Math.min(96, Math.max(4, x))}%`, top: `${Math.min(92, Math.max(8, y))}%` };
-  };
+    const map = L.map(containerRef.current, {
+      center: [center.lat, center.lng],
+      zoom: 13,
+      zoomControl: false,
+    });
+
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const layer = L.layerGroup().addTo(map);
+
+    map.on('click', (e) => {
+      onCenterChange?.({
+        lat: Number(e.latlng.lat.toFixed(6)),
+        lng: Number(e.latlng.lng.toFixed(6)),
+        label: 'Selected map point',
+      });
+    });
+
+    mapRef.current = map;
+    markersLayerRef.current = layer;
+
+    setTimeout(() => map.invalidateSize(), 150);
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      markersLayerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-center smoothly when center changes
+  useEffect(() => {
+    if (!mapRef.current) return;
+    mapRef.current.setView([center.lat, center.lng], Math.max(mapRef.current.getZoom(), 13), { animate: true });
+  }, [center.lat, center.lng]);
+
+  // Redraw markers whenever properties, center, or selectedId change
+  useEffect(() => {
+    const layer = markersLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+
+    // Subtle radius ring around search anchor
+    L.circle([center.lat, center.lng], {
+      radius: 1500,
+      color: '#2563EB',
+      weight: 1.5,
+      opacity: 0.35,
+      fillColor: '#3B82F6',
+      fillOpacity: 0.08,
+      interactive: false,
+    }).addTo(layer);
+
+    // Anchor center dot
+    L.circleMarker([center.lat, center.lng], {
+      radius: 7,
+      color: '#FFFFFF',
+      weight: 3,
+      fillColor: '#2563EB',
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(layer);
+
+    // University landmark chips
+    UNIVERSITIES.filter((u) => u.district === 'Colombo').forEach((u) => {
+      const uniIcon = L.divIcon({
+        className: 'findplace-uni-pin',
+        html: `<div style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.95);border:1px solid #cbd5e1;border-radius:9999px;padding:2px 8px;font-size:10px;font-weight:700;color:#1e293b;box-shadow:0 2px 6px rgba(15,23,42,0.12);">🎓 ${u.shortName}</div>`,
+        iconAnchor: [24, 12],
+      });
+      L.marker([u.lat, u.lng], { icon: uniIcon })
+        .on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onCenterChange?.({ lat: u.lat, lng: u.lng, label: u.name });
+        })
+        .addTo(layer);
+    });
+
+    // Boarding price pins
+    properties.forEach((p) => {
+      if (p.lat == null || p.lng == null) return;
+      const active = p.id === selectedId;
+      const occupied = p.availability === 'occupied';
+      const bg = active ? '#0F172A' : occupied ? '#E2E8F0' : '#2563EB';
+      const fg = active ? '#FFFFFF' : occupied ? '#475569' : '#FFFFFF';
+      const scale = active ? 'transform:scale(1.12);box-shadow:0 0 0 4px rgba(59,130,246,0.35),0 6px 14px rgba(15,23,42,0.22);' : 'box-shadow:0 4px 10px rgba(15,23,42,0.18);';
+      const label = `${Math.round(p.monthlyPrice / 1000)}k`;
+
+      const pinIcon = L.divIcon({
+        className: 'findplace-price-pin',
+        html: `<div style="background:${bg};color:${fg};${scale}border-radius:9999px;padding:4px 10px;font-size:11px;font-weight:800;white-space:nowrap;border:2px solid #fff;cursor:pointer;transition:transform 0.15s;">${label}</div>`,
+        iconAnchor: [22, 14],
+      });
+
+      L.marker([p.lat, p.lng], { icon: pinIcon, zIndexOffset: active ? 500 : 100 })
+        .on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelect(p.id);
+        })
+        .addTo(layer);
+    });
+  }, [properties, center, selectedId, onSelect, onCenterChange]);
 
   const selected = properties.find((p) => p.id === selectedId);
   const selectedDist = selected ? haversineDistanceKm(center.lat, center.lng, selected.lat, selected.lng) : null;
-  const colomboUnis = UNIVERSITIES.filter((u) => u.district === 'Colombo');
 
   return (
     <div className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-[#EDF3F9] ${heightClass}`}>
-      {/* Stylized subtle coastline & arterial roads SVG */}
-      <svg className="pointer-events-none absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
-        {/* Ocean on west */}
-        <path d="M0,0 L16,0 L14,35 L18,70 L16,100 L0,100 Z" fill="#CFE4FC" opacity="0.7" />
-        {/* Beira lake hint */}
-        <ellipse cx="22" cy="18" rx="4" ry="2.2" fill="#CFE4FC" opacity="0.85" />
-        {/* Grid roads */}
-        <path d="M18,0 L20,100" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.9" />
-        <path d="M16,25 L100,28" stroke="#FFFFFF" strokeWidth="1" opacity="0.85" />
-        <path d="M18,52 L100,45" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.8" />
-        <path d="M40,0 L48,100" stroke="#FFFFFF" strokeWidth="0.8" opacity="0.75" />
-        <path d="M68,0 L65,100" stroke="#FFFFFF" strokeWidth="0.7" opacity="0.7" />
-        {/* Green parks */}
-        <circle cx="32" cy="30" r="4.5" fill="#D1FAE5" opacity="0.85" />
-        <circle cx="56" cy="56" r="5" fill="#D1FAE5" opacity="0.65" />
-        <text x="6" y="55" fill="#60A5FA" fontSize="2.5" fontWeight="600" transform="rotate(-90 6 55)">
-          INDIAN OCEAN
-        </text>
-      </svg>
+      <div ref={containerRef} className="h-full w-full z-0" />
 
-      {/* Center / Search anchor dot */}
-      <div
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
-        style={project(center.lat, center.lng)}
-      >
-        <div className="h-24 w-24 rounded-full border border-brand-400/40 bg-brand-500/10" />
-        <div className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand-600 shadow" />
-      </div>
-
-      {/* University landmarks */}
-      {colomboUnis.map((u) => (
-        <button
-          key={u.id}
-          type="button"
-          onClick={() => onCenterChange?.({ lat: u.lat, lng: u.lng, label: u.name })}
-          style={project(u.lat, u.lng)}
-          className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 rounded-full border border-slate-200 bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm hover:border-brand-400 hover:text-brand-700"
-          title={`Center near ${u.name}`}
-        >
-          <GraduationCap className="h-3 w-3 text-brand-600" />
-          {u.shortName}
-        </button>
-      ))}
-
-      {/* Property Price Pins */}
-      {properties.map((p) => {
-        const active = p.id === selectedId;
-        return (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onSelect(p.id)}
-            style={project(p.lat, p.lng)}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 text-xs font-extrabold shadow-md transition-all ${
-              active
-                ? 'z-30 scale-110 bg-slate-900 text-white ring-4 ring-brand-400/40'
-                : p.availability === 'occupied'
-                  ? 'z-10 bg-slate-200 text-slate-600 hover:z-20'
-                  : 'z-10 bg-brand-600 text-white hover:z-20 hover:scale-105 hover:bg-brand-700'
-            }`}
-          >
-            {Math.round(p.monthlyPrice / 1000)}k
-          </button>
-        );
-      })}
-
-      {/* Map Header Badge */}
-      <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur-sm">
+      {/* Header badge */}
+      <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur-sm">
         <MapPin className="h-3.5 w-3.5 text-brand-600" />
-        <span>Colombo Interactive Map ({properties.length} stays)</span>
+        <span>
+          OpenStreetMap · {properties.length} {properties.length === 1 ? 'stay' : 'stays'}
+        </span>
       </div>
 
-      {/* Controls */}
-      <div className="absolute right-3 top-3 flex flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={() => setZoom((z) => Math.min(1.9, z + 0.2))}
-          className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm hover:bg-slate-50"
-          aria-label="Zoom in"
-        >
-          <ZoomIn className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setZoom((z) => Math.max(0.8, z - 0.2))}
-          className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm hover:bg-slate-50"
-          aria-label="Zoom out"
-        >
-          <ZoomOut className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setZoom(1)}
-          className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm hover:bg-slate-50"
-          aria-label="Reset zoom"
-        >
-          <LocateFixed className="h-4 w-4" />
-        </button>
-      </div>
+      {/* Re-center button */}
+      <button
+        type="button"
+        onClick={() => mapRef.current?.setView([center.lat, center.lng], 13, { animate: true })}
+        className="absolute right-3 top-20 z-[400] flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-brand-600 shadow-sm hover:bg-slate-50"
+        title="Re-center map"
+      >
+        <LocateFixed className="h-4 w-4" />
+      </button>
 
       {/* Selected Property Preview Card */}
       {selected && (
-        <div className="absolute bottom-3 left-3 right-3 z-40 sm:left-3 sm:right-auto sm:w-80">
+        <div className="absolute bottom-3 left-3 right-3 z-[450] sm:left-3 sm:right-auto sm:w-80">
           <div className="flex overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card-hover">
             <img
               src={selected.images?.[0] || buildPropertyPlaceholder(selected.name)}
@@ -259,11 +285,6 @@ function InteractiveColomboMap({ properties, center, selectedId, onSelect, heigh
         </div>
       )}
 
-      {/* Env hint */}
-      <div className="pointer-events-none absolute bottom-3 right-3 hidden rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-medium text-slate-500 backdrop-blur-sm md:block">
-        Add VITE_GOOGLE_MAPS_API_KEY for live Google Maps tiles
-      </div>
-
       <LocationPromptModal
         open={Boolean(directionsTarget)}
         onClose={() => setDirectionsTarget(null)}
@@ -290,7 +311,7 @@ export default function MapExplorer({
     );
   }
   return (
-    <InteractiveColomboMap
+    <FreeOpenStreetMap
       properties={properties}
       center={center}
       selectedId={selectedId}

@@ -233,7 +233,7 @@ export default function HomePage() {
 
             {/* PickMe-style "Searching nearby boarding places..." overlay */}
             {isSearching && (
-              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center rounded-2xl bg-white/75 backdrop-blur-[2px]">
+              <div className="absolute inset-0 z-[500] flex flex-col items-center justify-center rounded-2xl bg-white/80 backdrop-blur-[2px]">
                 <div className="relative flex h-16 w-16 items-center justify-center">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-40" />
                   <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg">
@@ -251,7 +251,7 @@ export default function HomePage() {
 
             {/* Idle prompt chip at bottom of map when no search run yet */}
             {!isSearching && !hasSearched && (
-              <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex justify-center">
+              <div className="pointer-events-none absolute inset-x-4 bottom-4 z-[450] flex justify-center">
                 <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 text-center shadow-card-hover backdrop-blur-sm">
                   <Navigation className="h-4 w-4 text-brand-600 shrink-0" />
                   <span className="text-xs font-semibold text-slate-700">

@@ -22,7 +22,7 @@ export default function Footer() {
                 Firebase: {isFirebaseConfigured ? 'Connected' : 'Demo Mode'}
               </span>
               <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200">
-                Maps: {isGoogleMapsConfigured ? 'Google Maps' : 'Interactive Map'}
+                Maps: {isGoogleMapsConfigured ? 'Google Maps' : 'OpenStreetMap (Free)'}
               </span>
             </div>
           </div>

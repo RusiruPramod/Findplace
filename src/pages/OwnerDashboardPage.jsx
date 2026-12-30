@@ -29,6 +29,7 @@ import {
 } from '../components/common/Badges';
 import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
+import CoordinatePickerMap from '../components/property/CoordinatePickerMap';
 import { buildPropertyPlaceholder, handleImageError } from '../utils/imageFallback';
 
 const DEFAULT_FORM = {
@@ -694,6 +695,14 @@ export default function OwnerDashboardPage() {
                   <option key={c.name} value={c.name}>{c.name}</option>
                 ))}
               </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <CoordinatePickerMap
+                lat={form.lat}
+                lng={form.lng}
+                onChange={({ lat, lng }) => setForm((prev) => ({ ...prev, lat, lng }))}
+              />
             </div>
 
             <div>
