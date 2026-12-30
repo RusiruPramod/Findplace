@@ -18,12 +18,12 @@ export const SRI_LANKA_DISTRICTS = [
   { name: 'Trincomalee', province: 'Eastern', phase: 4, active: false, lat: 8.5874, lng: 81.2152 },
   { name: 'Kurunegala', province: 'North Western', phase: 3, active: false, lat: 7.4818, lng: 80.3609 },
   { name: 'Puttalam', province: 'North Western', phase: 4, active: false, lat: 8.0362, lng: 79.8283 },
-  { name: 'Anuradhapura', province: 'North Central', phase: 4, active: false, lat: 8.3114, lng: 80.4037 },
+  { name: 'Anuradhapura', province: 'North Central', phase: 3, active: true, lat: 8.3114, lng: 80.4037 },
   { name: 'Polonnaruwa', province: 'North Central', phase: 4, active: false, lat: 7.9403, lng: 81.0188 },
   { name: 'Badulla', province: 'Uva', phase: 4, active: false, lat: 6.9934, lng: 81.055 },
   { name: 'Monaragala', province: 'Uva', phase: 4, active: false, lat: 6.8728, lng: 81.3507 },
   { name: 'Ratnapura', province: 'Sabaragamuwa', phase: 4, active: false, lat: 6.6828, lng: 80.3992 },
-  { name: 'Kegalle', province: 'Sabaragamuwa', phase: 4, active: false, lat: 7.2513, lng: 80.3464 },
+  { name: 'Kegalle', province: 'Sabaragamuwa', phase: 3, active: true, lat: 7.2513, lng: 80.3464 },
 ];
 
 export const COLOMBO_CITIES = [
@@ -33,16 +33,24 @@ export const COLOMBO_CITIES = [
   { name: 'Colombo 06 (Wellawatte)', lat: 6.8744, lng: 79.8605 },
   { name: 'Colombo 07 (Cinnamon Gardens)', lat: 6.9065, lng: 79.865 },
   { name: 'Colombo 08 (Borella)', lat: 6.9147, lng: 79.8779 },
+  { name: 'Colombo 09 / 10 (Maradana)', lat: 6.9296, lng: 79.8686 },
   { name: 'Nugegoda', lat: 6.8649, lng: 79.8997 },
-  { name: 'Dehiwala', lat: 6.8511, lng: 79.865 },
-  { name: 'Mount Lavinia', lat: 6.8301, lng: 79.863 },
+  { name: 'Boralesgamuwa', lat: 6.8414, lng: 79.9016 },
+  { name: 'Dehiwala-Mount Lavinia', lat: 6.8406, lng: 79.8641 },
   { name: 'Rajagiriya', lat: 6.9098, lng: 79.8955 },
   { name: 'Battaramulla', lat: 6.8992, lng: 79.9203 },
   { name: 'Maharagama', lat: 6.848, lng: 79.9265 },
   { name: 'Malabe', lat: 6.9061, lng: 79.9696 },
+  { name: 'Kaduwela', lat: 6.9333, lng: 79.9844 },
+  { name: 'Homagama', lat: 6.8439, lng: 80.0033 },
   { name: 'Moratuwa', lat: 6.773, lng: 79.8816 },
   { name: 'Kelaniya', lat: 6.9553, lng: 79.922 },
+  { name: 'Wattala', lat: 6.9896, lng: 79.8919 },
   { name: 'Kotte', lat: 6.8905, lng: 79.9018 },
+  { name: 'Kandy', lat: 7.2906, lng: 80.6337 },
+  { name: 'Peradeniya / Hendeniya', lat: 7.2692, lng: 80.5877 },
+  { name: 'Mihintale', lat: 8.3506, lng: 80.5038 },
+  { name: 'Thulhiriya', lat: 7.2836, lng: 80.2236 },
 ];
 
 export const UNIVERSITIES = [

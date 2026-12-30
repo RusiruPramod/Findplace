@@ -23,7 +23,7 @@ import {
   SEED_FOLLOWING,
 } from '../data/seedData';
 
-const STORAGE_KEY = 'findplace_state_v2';
+const STORAGE_KEY = 'findplace_state_v3';
 
 export function buildInitialState() {
   return {

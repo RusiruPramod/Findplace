@@ -16,6 +16,7 @@ import Modal from '../common/Modal';
 import { useApp } from '../../context/AppContext';
 import { COLOMBO_CITIES, UNIVERSITIES } from '../../data/locations';
 import { formatDistance, haversineDistanceKm } from '../../services/geo';
+import { searchSriLankaPlaces } from '../../services/geocoding';
 
 const TRAVEL_MODES = [
   { id: 'driving', label: 'Drive', icon: Car, avgKmh: 24 },
@@ -36,9 +37,26 @@ export default function LocationPromptModal({
 }) {
   const { userLocation, locatingUser, detectUserLocation, toggleAutoLocation } = useApp();
   const [search, setSearch] = useState('');
+  const [osmResults, setOsmResults] = useState([]);
+  const [searchingOsm, setSearchingOsm] = useState(false);
   const [origin, setOrigin] = useState(null);
   const [travelMode, setTravelMode] = useState('driving');
   const [promptDismissed, setPromptDismissed] = useState(false);
+
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < 2) {
+      setOsmResults([]);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingOsm(true);
+      const found = await searchSriLankaPlaces(q);
+      setOsmResults(found);
+      setSearchingOsm(false);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
     if (open) {
@@ -87,8 +105,13 @@ export default function LocationPromptModal({
   ];
 
   const filteredPlaces = search.trim()
-    ? allPlaces.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()))
-    : allPlaces.slice(0, 8);
+    ? [
+        ...allPlaces.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase())),
+        ...osmResults.filter(
+          (o) => !allPlaces.some((p) => p.name.toLowerCase() === o.name.toLowerCase())
+        ),
+      ]
+    : allPlaces.slice(0, 10);
 
   const activeMode = TRAVEL_MODES.find((m) => m.id === travelMode) || TRAVEL_MODES[0];
   const distanceKm =
@@ -99,7 +122,8 @@ export default function LocationPromptModal({
 
   const googleMapsDirUrl =
     destination
-      ? `https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}&travelmode=${travelMode}${
+      ? destination.googleMapsUrl ||
+        `https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}&travelmode=${travelMode}${
           origin ? `&origin=${origin.lat},${origin.lng}` : ''
         }`
       : '#';
@@ -268,6 +292,9 @@ export default function LocationPromptModal({
           </div>
 
           <div className="max-h-52 space-y-1 overflow-y-auto pr-1">
+            {searchingOsm && (
+              <p className="px-3 py-1.5 text-[11px] font-medium text-brand-600">Searching Sri Lanka locations...</p>
+            )}
             {filteredPlaces.map((place) => (
               <button
                 key={place.id}
