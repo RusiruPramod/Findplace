@@ -1,0 +1,1205 @@
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+} from 'firebase/auth';
+import { auth, googleProvider, isFirebaseConfigured } from '../config/firebase';
+import { TRANSLATIONS } from '../i18n/translations';
+import {
+  loadLocalState,
+  saveLocalState,
+  syncCollectionIfConfigured,
+  updateDocIfConfigured,
+  deleteDocIfConfigured,
+  fetchRemoteCollection,
+} from '../services/store';
+import { createPropertySlug, encodeGeohash, getBrowserLocation } from '../services/geo';
+
+const AppContext = createContext(null);
+const CURRENT_USER_KEY = 'findplace_current_user_v1';
+const LANGUAGE_KEY = 'findplace_lang_v1';
+const AUTO_LOC_KEY = 'findplace_auto_loc_v1';
+
+export function AppProvider({ children }) {
+  const [state, setState] = useState(() => loadLocalState());
+  const [currentUserId, setCurrentUserId] = useState(() => {
+    try {
+      return localStorage.getItem(CURRENT_USER_KEY) || 'user-customer-1';
+    } catch {
+      return 'user-customer-1';
+    }
+  });
+  const [language, setLanguageState] = useState(() => {
+    try {
+      return localStorage.getItem(LANGUAGE_KEY) || 'en';
+    } catch {
+      return 'en';
+    }
+  });
+  const [toast, setToast] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState('login');
+  const [autoLocationEnabled, setAutoLocationEnabledState] = useState(() => {
+    try {
+      return localStorage.getItem(AUTO_LOC_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [userLocation, setUserLocation] = useState(null);
+  const [locatingUser, setLocatingUser] = useState(false);
+
+  useEffect(() => {
+    saveLocalState(state);
+  }, [state]);
+
+  useEffect(() => {
+    try {
+      if (currentUserId) localStorage.setItem(CURRENT_USER_KEY, currentUserId);
+      else localStorage.removeItem(CURRENT_USER_KEY);
+    } catch {
+      // Ignore storage error
+    }
+  }, [currentUserId]);
+
+  // Hydrate from Firestore automatically when configured
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+    let active = true;
+    (async () => {
+      const [remoteProps, remoteBookings, remoteReviews] = await Promise.all([
+        fetchRemoteCollection('properties'),
+        fetchRemoteCollection('bookings'),
+        fetchRemoteCollection('reviews'),
+      ]);
+      if (!active) return;
+      setState((prev) => ({
+        ...prev,
+        ...(remoteProps ? { properties: remoteProps } : {}),
+        ...(remoteBookings ? { bookings: remoteBookings } : {}),
+        ...(remoteReviews ? { reviews: remoteReviews } : {}),
+      }));
+    })();
+
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      if (fbUser) {
+        setState((prev) => {
+          const exists = prev.users.find((u) => u.id === fbUser.uid);
+          if (exists) return prev;
+          const profile = {
+            id: fbUser.uid,
+            name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Findplace User',
+            email: fbUser.email || '',
+            phone: fbUser.phoneNumber || '',
+            role: 'customer',
+            verified: true,
+            createdAt: new Date().toISOString(),
+          };
+          syncCollectionIfConfigured('users', fbUser.uid, profile);
+          return { ...prev, users: [...prev.users, profile] };
+        });
+        setCurrentUserId(fbUser.uid);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  const showToast = useCallback((message, type = 'success') => {
+    const id = Date.now();
+    setToast({ id, message, type });
+    setTimeout(() => {
+      setToast((curr) => (curr?.id === id ? null : curr));
+    }, 3400);
+  }, []);
+
+  const setLanguage = useCallback((lang) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem(LANGUAGE_KEY, lang);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const detectUserLocation = useCallback(
+    async ({ silent = false } = {}) => {
+      setLocatingUser(true);
+      try {
+        const coords = await getBrowserLocation();
+        const loc = { lat: coords.lat, lng: coords.lng, label: 'Current Location', source: 'gps' };
+        setUserLocation(loc);
+        if (!silent) showToast('Location detected automatically');
+        return loc;
+      } catch {
+        const fallback = { lat: 6.9061, lng: 79.8608, label: 'Colombo 07 (Default)', source: 'fallback' };
+        setUserLocation(fallback);
+        if (!silent) showToast('Could not access GPS — using Colombo 07. Allow location permission in your browser.', 'info');
+        return fallback;
+      } finally {
+        setLocatingUser(false);
+      }
+    },
+    [showToast]
+  );
+
+  const toggleAutoLocation = useCallback(
+    async (forceValue) => {
+      const next = typeof forceValue === 'boolean' ? forceValue : !autoLocationEnabled;
+      setAutoLocationEnabledState(next);
+      try {
+        localStorage.setItem(AUTO_LOC_KEY, String(next));
+      } catch {
+        // Ignore
+      }
+      if (next) {
+        await detectUserLocation({ silent: false });
+      } else {
+        setUserLocation(null);
+        showToast('Auto location turned off', 'info');
+      }
+    },
+    [autoLocationEnabled, detectUserLocation, showToast]
+  );
+
+  useEffect(() => {
+    if (autoLocationEnabled && !userLocation) {
+      detectUserLocation({ silent: true });
+    }
+  }, [autoLocationEnabled, userLocation, detectUserLocation]);
+
+  const t = useMemo(() => TRANSLATIONS[language] || TRANSLATIONS.en, [language]);
+
+  const currentUser = useMemo(
+    () => state.users.find((u) => u.id === currentUserId) || null,
+    [state.users, currentUserId]
+  );
+
+  const userFavourites = useMemo(
+    () => state.favourites[currentUser ? currentUser.id : '__guest__'] || [],
+    [state.favourites, currentUser]
+  );
+
+  const userFollowing = useMemo(
+    () => (currentUser ? state.followingUsers?.[currentUser.id] || [] : []),
+    [state.followingUsers, currentUser]
+  );
+
+  const userFollowed = useMemo(
+    () => (currentUser ? state.followedProperties[currentUser.id] || [] : []),
+    [state.followedProperties, currentUser]
+  );
+
+  const userNotifications = useMemo(
+    () =>
+      currentUser
+        ? state.notifications
+            .filter((n) => n.userId === currentUser.id)
+            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        : [],
+    [state.notifications, currentUser]
+  );
+
+  const unreadNotificationsCount = useMemo(
+    () => userNotifications.filter((n) => !n.read).length,
+    [userNotifications]
+  );
+
+  const openAuthModal = useCallback((tab = 'login') => {
+    setAuthModalTab(tab);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
+
+  const addNotification = useCallback((userId, title, body, link = '/') => {
+    const notif = {
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      userId,
+      title,
+      body,
+      link,
+      read: false,
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      notifications: [notif, ...prev.notifications],
+    }));
+    syncCollectionIfConfigured('notifications', notif.id, notif);
+  }, []);
+
+  const addAuditLog = useCallback((actor, action, target) => {
+    const entry = {
+      id: `log-${Date.now()}`,
+      actor,
+      action,
+      target,
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({ ...prev, auditLogs: [entry, ...prev.auditLogs] }));
+    syncCollectionIfConfigured('auditLogs', entry.id, entry);
+  }, []);
+
+  const switchDemoRole = useCallback(
+    (role) => {
+      const targetUser = state.users.find((u) => u.role === role);
+      if (targetUser) {
+        setCurrentUserId(targetUser.id);
+        showToast(`Switched view to ${targetUser.name} (${role})`);
+      }
+    },
+    [state.users, showToast]
+  );
+
+  const login = useCallback(
+    async ({ email, password }) => {
+      if (isFirebaseConfigured && auth) {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        setCurrentUserId(cred.user.uid);
+        showToast('Signed in successfully');
+        setAuthModalOpen(false);
+        return cred.user;
+      }
+      const match = state.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+      if (match) {
+        setCurrentUserId(match.id);
+        showToast(`Welcome back, ${match.name}!`);
+        setAuthModalOpen(false);
+        return match;
+      }
+      throw new Error('Account not found in demo mode. Use kavindi@findplace.lk, nimal@findplace.lk, or admin@findplace.lk.');
+    },
+    [state.users, showToast]
+  );
+
+  const register = useCallback(
+    async ({ name, email, phone, password, role = 'customer', nic = '', address = '' }) => {
+      const createdAt = new Date().toISOString();
+      if (isFirebaseConfigured && auth) {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const profile = {
+          id: cred.user.uid,
+          name,
+          email,
+          phone,
+          role,
+          nic,
+          address,
+          verified: true,
+          ownerVerified: false,
+          subscriptionPlan: 'free',
+          trustScore: 80,
+          createdAt,
+        };
+        setState((prev) => ({ ...prev, users: [...prev.users, profile] }));
+        await syncCollectionIfConfigured('users', profile.id, profile);
+        setCurrentUserId(profile.id);
+        showToast(`Welcome to Findplace, ${name}!`);
+        setAuthModalOpen(false);
+        return profile;
+      }
+      const existing = state.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+      if (existing) throw new Error('An account with this email already exists.');
+      const newUser = {
+        id: `user-${Date.now()}`,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        role,
+        nic,
+        address,
+        verified: true,
+        ownerVerified: false,
+        subscriptionPlan: role === 'owner' ? 'free' : undefined,
+        trustScore: role === 'owner' ? 80 : undefined,
+        createdAt,
+      };
+      setState((prev) => ({ ...prev, users: [...prev.users, newUser] }));
+      setCurrentUserId(newUser.id);
+      showToast(`Account created for ${newUser.name}`);
+      setAuthModalOpen(false);
+      return newUser;
+    },
+    [state.users, showToast]
+  );
+
+  const loginWithGoogle = useCallback(async () => {
+    if (isFirebaseConfigured && auth && googleProvider) {
+      const cred = await signInWithPopup(auth, googleProvider);
+      setCurrentUserId(cred.user.uid);
+      showToast('Signed in with Google');
+      setAuthModalOpen(false);
+      return cred.user;
+    }
+    setCurrentUserId('user-customer-1');
+    showToast('Signed in as Kavindi Perera (Demo Google Login)');
+    setAuthModalOpen(false);
+  }, [showToast]);
+
+  const logout = useCallback(async () => {
+    if (isFirebaseConfigured && auth) {
+      await signOut(auth);
+    }
+    setCurrentUserId(null);
+    showToast('Signed out', 'info');
+  }, [showToast]);
+
+  const updateProfile = useCallback(
+    (patch) => {
+      if (!currentUser) return;
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) => (u.id === currentUser.id ? { ...u, ...patch } : u)),
+      }));
+      updateDocIfConfigured('users', currentUser.id, patch);
+      showToast('Profile updated');
+    },
+    [currentUser, showToast]
+  );
+
+  const toggleFavourite = useCallback(
+    (propertyId) => {
+      const bucket = currentUser ? currentUser.id : '__guest__';
+      setState((prev) => {
+        const list = prev.favourites[bucket] || [];
+        const exists = list.includes(propertyId);
+        const nextList = exists ? list.filter((id) => id !== propertyId) : [...list, propertyId];
+        showToast(
+          exists
+            ? 'Removed from saved places'
+            : currentUser
+              ? 'Saved to favourites'
+              : 'Saved locally — sign in free to sync across devices',
+          exists ? 'info' : 'success'
+        );
+        return {
+          ...prev,
+          favourites: { ...prev.favourites, [bucket]: nextList },
+        };
+      });
+    },
+    [currentUser, showToast]
+  );
+
+  const toggleFollowUser = useCallback(
+    (targetUserId) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return;
+      }
+      if (targetUserId === currentUser.id) return;
+      setState((prev) => {
+        const list = prev.followingUsers?.[currentUser.id] || [];
+        const exists = list.includes(targetUserId);
+        const nextList = exists ? list.filter((id) => id !== targetUserId) : [...list, targetUserId];
+        if (!exists) {
+          addNotification(targetUserId, 'New follower', `${currentUser.name} started following you.`, '/community');
+        }
+        showToast(exists ? 'Unfollowed user' : 'Following!', exists ? 'info' : 'success');
+        return {
+          ...prev,
+          followingUsers: { ...(prev.followingUsers || {}), [currentUser.id]: nextList },
+        };
+      });
+    },
+    [currentUser, openAuthModal, addNotification, showToast]
+  );
+
+  const getFollowerCount = useCallback(
+    (userId) =>
+      Object.values(state.followingUsers || {}).filter((list) => Array.isArray(list) && list.includes(userId)).length,
+    [state.followingUsers]
+  );
+
+  const createPost = useCallback(
+    ({ text, image = '', propertyId = '' }) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return null;
+      }
+      if (!text.trim() && !image) return null;
+      const prop = propertyId ? state.properties.find((p) => p.id === propertyId) : null;
+      const post = {
+        id: `post-${Date.now()}`,
+        authorId: currentUser.id,
+        authorName: currentUser.name,
+        authorRole: currentUser.role,
+        authorVerified: Boolean(currentUser.ownerVerified),
+        propertyId: prop?.id || '',
+        propertySlug: prop?.slug || '',
+        propertyName: prop?.name || '',
+        text: text.trim(),
+        image,
+        likes: [],
+        comments: [],
+        shares: 0,
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({ ...prev, posts: [post, ...(prev.posts || [])] }));
+      syncCollectionIfConfigured('posts', post.id, post);
+      showToast('Post published to Findplace feed!');
+      return post;
+    },
+    [currentUser, openAuthModal, state.properties, showToast]
+  );
+
+  const togglePostLike = useCallback(
+    (postId) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        posts: (prev.posts || []).map((p) => {
+          if (p.id !== postId) return p;
+          const liked = p.likes.includes(currentUser.id);
+          if (!liked && p.authorId !== currentUser.id) {
+            addNotification(p.authorId, 'New like on your post', `${currentUser.name} liked your post.`, '/community');
+          }
+          return {
+            ...p,
+            likes: liked ? p.likes.filter((id) => id !== currentUser.id) : [...p.likes, currentUser.id],
+          };
+        }),
+      }));
+    },
+    [currentUser, openAuthModal, addNotification]
+  );
+
+  const addPostComment = useCallback(
+    (postId, text) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return;
+      }
+      if (!text.trim()) return;
+      const comment = {
+        id: `pc-${Date.now()}`,
+        authorId: currentUser.id,
+        authorName: currentUser.name,
+        text: text.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        posts: (prev.posts || []).map((p) => {
+          if (p.id !== postId) return p;
+          if (p.authorId !== currentUser.id) {
+            addNotification(p.authorId, 'New comment on your post', `${currentUser.name} commented: "${text.trim().slice(0, 60)}"`, '/community');
+          }
+          return { ...p, comments: [...(p.comments || []), comment] };
+        }),
+      }));
+      showToast('Comment posted');
+    },
+    [currentUser, openAuthModal, addNotification, showToast]
+  );
+
+  const sharePost = useCallback(
+    async (postId) => {
+      setState((prev) => ({
+        ...prev,
+        posts: (prev.posts || []).map((p) => (p.id === postId ? { ...p, shares: (p.shares || 0) + 1 } : p)),
+      }));
+      try {
+        await navigator.clipboard.writeText(`${window.location.origin}/community#${postId}`);
+      } catch {
+        // Ignore clipboard errors cleanly
+      }
+      showToast('Post link copied & shared!');
+    },
+    [showToast]
+  );
+
+  const purchasePremiumService = useCallback(
+    (serviceId) => {
+      if (!currentUser) return;
+      const service = (state.premiumServices || []).find((s) => s.id === serviceId);
+      if (!service) return;
+      const order = {
+        id: `ord-${Date.now()}`,
+        ownerId: currentUser.id,
+        serviceId: service.id,
+        serviceName: service.name,
+        priceLkr: service.priceLkr,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        purchasedServices: [order, ...(prev.purchasedServices || [])],
+      }));
+      addAuditLog(currentUser.name, 'Purchased premium service', `${service.name} (Rs. ${service.priceLkr})`);
+      showToast(`Activated: ${service.name}`);
+    },
+    [currentUser, state.premiumServices, addAuditLog, showToast]
+  );
+
+  const updatePremiumService = useCallback(
+    (serviceId, patch) => {
+      setState((prev) => ({
+        ...prev,
+        premiumServices: (prev.premiumServices || []).map((s) => (s.id === serviceId ? { ...s, ...patch } : s)),
+      }));
+      showToast('Premium service updated');
+    },
+    [showToast]
+  );
+
+  const toggleFollowProperty = useCallback(
+    (propertyId) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return;
+      }
+      setState((prev) => {
+        const list = prev.followedProperties[currentUser.id] || [];
+        const exists = list.includes(propertyId);
+        const nextList = exists ? list.filter((id) => id !== propertyId) : [...list, propertyId];
+        showToast(
+          exists ? 'Unfollowed availability alerts' : 'You will be notified when a bed opens up',
+          exists ? 'info' : 'success'
+        );
+        return {
+          ...prev,
+          followedProperties: { ...prev.followedProperties, [currentUser.id]: nextList },
+        };
+      });
+    },
+    [currentUser, openAuthModal, showToast]
+  );
+
+  const createProperty = useCallback(
+    (payload) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return null;
+      }
+      const id = `prop-${Date.now()}`;
+      const now = new Date().toISOString();
+      const approvalStatus = state.settings.requireApprovalForNewListings ? 'pending' : 'approved';
+      const newProperty = {
+        ...payload,
+        id,
+        slug: `${createPropertySlug(payload.name)}-${id.slice(-4)}`,
+        geohash: encodeGeohash(payload.lat, payload.lng),
+        ownerId: currentUser.id,
+        ownerName: currentUser.name,
+        ownerVerified: Boolean(currentUser.ownerVerified),
+        platformVerified: approvalStatus === 'approved',
+        approvalStatus,
+        rating: 0,
+        reviewCount: 0,
+        views: 0,
+        featured: false,
+        priceHistory: [{ price: Number(payload.monthlyPrice), updatedAt: now, note: 'Initial listing price' }],
+        createdAt: now,
+        updatedAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        properties: [newProperty, ...prev.properties],
+      }));
+      syncCollectionIfConfigured('properties', id, newProperty);
+      addNotification(
+        'user-admin-1',
+        'New property awaiting approval',
+        `${newProperty.name} (${newProperty.city}) submitted by ${currentUser.name}.`,
+        '/admin'
+      );
+      addAuditLog(currentUser.name, 'Submitted new listing', newProperty.name);
+      showToast(
+        approvalStatus === 'pending'
+          ? 'Property submitted! It will appear publicly once approved.'
+          : 'Property published live!'
+      );
+      return newProperty;
+    },
+    [currentUser, state.settings.requireApprovalForNewListings, openAuthModal, addNotification, addAuditLog, showToast]
+  );
+
+  const updateProperty = useCallback(
+    (propertyId, patch, priceNote = 'Owner updated pricing') => {
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const existing = prev.properties.find((p) => p.id === propertyId);
+        if (!existing) return prev;
+        let priceHistory = existing.priceHistory || [];
+        const newPrice = patch.monthlyPrice != null ? Number(patch.monthlyPrice) : existing.monthlyPrice;
+        if (newPrice !== existing.monthlyPrice) {
+          priceHistory = [...priceHistory, { price: newPrice, updatedAt: now, note: priceNote }];
+          // Notify users who saved this property if price dropped
+          if (newPrice < existing.monthlyPrice) {
+            const diff = existing.monthlyPrice - newPrice;
+            Object.entries(prev.favourites).forEach(([uid, favIds]) => {
+              if (favIds.includes(propertyId)) {
+                addNotification(
+                  uid,
+                  `Price dropped by Rs. ${diff.toLocaleString('en-LK')}`,
+                  `${existing.name} is now Rs. ${newPrice.toLocaleString('en-LK')}/mo.`,
+                  `/property/${existing.slug}`
+                );
+              }
+            });
+          }
+        }
+        // Availability alert for followers
+        if (existing.availability === 'occupied' && patch.availability === 'available') {
+          Object.entries(prev.followedProperties).forEach(([uid, ids]) => {
+            if (ids.includes(propertyId)) {
+              addNotification(
+                uid,
+                'Room now available!',
+                `${existing.name} has open beds again.`,
+                `/property/${existing.slug}`
+              );
+            }
+          });
+        }
+        const updated = {
+          ...existing,
+          ...patch,
+          monthlyPrice: newPrice,
+          priceHistory,
+          updatedAt: now,
+        };
+        updateDocIfConfigured('properties', propertyId, { ...patch, monthlyPrice: newPrice, priceHistory, updatedAt: now });
+        return {
+          ...prev,
+          properties: prev.properties.map((p) => (p.id === propertyId ? updated : p)),
+        };
+      });
+      showToast('Property updated');
+    },
+    [addNotification, showToast]
+  );
+
+  const deleteProperty = useCallback(
+    (propertyId) => {
+      setState((prev) => ({
+        ...prev,
+        properties: prev.properties.filter((p) => p.id !== propertyId),
+      }));
+      deleteDocIfConfigured('properties', propertyId);
+      showToast('Listing removed', 'info');
+    },
+    [showToast]
+  );
+
+  const approveProperty = useCallback(
+    (propertyId) => {
+      const target = state.properties.find((p) => p.id === propertyId);
+      if (!target) return;
+      updateProperty(propertyId, { approvalStatus: 'approved', platformVerified: true });
+      addNotification(target.ownerId, 'Listing approved!', `${target.name} is now live on Findplace.`, `/property/${target.slug}`);
+      addAuditLog(currentUser?.name || 'Admin', 'Approved listing', target.name);
+    },
+    [state.properties, updateProperty, addNotification, addAuditLog, currentUser]
+  );
+
+  const rejectProperty = useCallback(
+    (propertyId, reason = 'Incomplete property verification details') => {
+      const target = state.properties.find((p) => p.id === propertyId);
+      if (!target) return;
+      updateProperty(propertyId, { approvalStatus: 'rejected', platformVerified: false, rejectionReason: reason });
+      addNotification(target.ownerId, 'Listing rejected', `${target.name}: ${reason}`, '/owner');
+      addAuditLog(currentUser?.name || 'Admin', 'Rejected listing', `${target.name} (${reason})`);
+    },
+    [state.properties, updateProperty, addNotification, addAuditLog, currentUser]
+  );
+
+  const createBooking = useCallback(
+    ({ property, room, moveInDate, stayType, durationMonths, notes }) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return null;
+      }
+      if (room && room.availableBeds <= 0) {
+        showToast('Selected room has no available beds right now.', 'error');
+        return null;
+      }
+      const id = `bk-${Date.now()}`;
+      const reference = `FP-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+      const rate = stayType === 'daily' ? property.dailyPrice || Math.round(property.monthlyPrice / 20) : room?.price || property.monthlyPrice;
+      const commissionAmount = Math.round((rate * (state.settings.commissionPercent || 5)) / 100);
+      const isInstant = Boolean(property.instantBooking);
+      const now = new Date().toISOString();
+      const holdExpiresAt = new Date(Date.now() + (state.settings.holdExpiryHours || 24) * 3600 * 1000).toISOString();
+
+      const booking = {
+        id,
+        reference,
+        propertyId: property.id,
+        propertyName: property.name,
+        propertyCity: property.city,
+        propertyImage: property.images?.[0] || '',
+        roomId: room?.id || 'default',
+        roomLabel: room?.label || 'Standard Room',
+        customerId: currentUser.id,
+        customerName: currentUser.name,
+        customerPhone: currentUser.phone || '+94 77 000 0000',
+        ownerId: property.ownerId,
+        ownerName: property.ownerName,
+        moveInDate,
+        stayType,
+        durationMonths: Number(durationMonths || 1),
+        monthlyRate: rate,
+        depositAmount: stayType === 'monthly' ? property.depositAmount || rate : 0,
+        commissionAmount,
+        totalDue: rate + commissionAmount,
+        status: isInstant ? 'awaiting_payment' : 'pending',
+        paymentStatus: 'unpaid',
+        holdExpiresAt,
+        notes: notes || '',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        bookings: [booking, ...prev.bookings],
+      }));
+      syncCollectionIfConfigured('bookings', id, booking);
+      addNotification(
+        property.ownerId,
+        isInstant ? 'Instant booking hold created' : 'New booking request',
+        `${currentUser.name} requested ${booking.roomLabel} at ${property.name} (${reference}).`,
+        '/owner'
+      );
+      showToast(
+        isInstant
+          ? `Reservation hold ${reference} created! Complete payment to confirm.`
+          : `Booking request ${reference} sent to owner!`
+      );
+      return booking;
+    },
+    [currentUser, openAuthModal, state.settings, addNotification, showToast]
+  );
+
+  const updateBookingStatus = useCallback(
+    (bookingId, newStatus, extra = {}) => {
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const target = prev.bookings.find((b) => b.id === bookingId);
+        if (!target) return prev;
+        const updatedBooking = { ...target, status: newStatus, updatedAt: now, ...extra };
+        let nextProperties = prev.properties;
+
+        // Atomic bed availability update on confirmation (prevents double booking)
+        if (newStatus === 'confirmed' && target.status !== 'confirmed') {
+          nextProperties = prev.properties.map((p) => {
+            if (p.id !== target.propertyId) return p;
+            const nextRooms = (p.rooms || []).map((r) =>
+              r.id === target.roomId ? { ...r, availableBeds: Math.max(0, (r.availableBeds || 0) - 1) } : r
+            );
+            const totalBeds = nextRooms.reduce((sum, r) => sum + (r.availableBeds || 0), 0);
+            return {
+              ...p,
+              rooms: nextRooms,
+              availableBeds: totalBeds,
+              availability: totalBeds > 0 ? 'available' : 'occupied',
+              updatedAt: now,
+            };
+          });
+        }
+
+        // Restore bed availability on cancellation after confirmation
+        if (newStatus === 'cancelled' && target.status === 'confirmed') {
+          nextProperties = prev.properties.map((p) => {
+            if (p.id !== target.propertyId) return p;
+            const nextRooms = (p.rooms || []).map((r) =>
+              r.id === target.roomId ? { ...r, availableBeds: Math.min(r.beds || 1, (r.availableBeds || 0) + 1) } : r
+            );
+            const totalBeds = nextRooms.reduce((sum, r) => sum + (r.availableBeds || 0), 0);
+            return {
+              ...p,
+              rooms: nextRooms,
+              availableBeds: totalBeds,
+              availability: totalBeds > 0 ? 'available' : 'occupied',
+              updatedAt: now,
+            };
+          });
+        }
+
+        updateDocIfConfigured('bookings', bookingId, { status: newStatus, updatedAt: now, ...extra });
+        addNotification(
+          target.customerId,
+          `Booking ${target.reference} ${newStatus.replace('_', ' ')}`,
+          `${target.propertyName} — ${target.roomLabel}`,
+          '/bookings'
+        );
+
+        return {
+          ...prev,
+          properties: nextProperties,
+          bookings: prev.bookings.map((b) => (b.id === bookingId ? updatedBooking : b)),
+        };
+      });
+      showToast(`Booking marked as ${newStatus.replace('_', ' ')}`);
+    },
+    [addNotification, showToast]
+  );
+
+  const addReview = useCallback(
+    ({ propertyId, rating, categories, comment }) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return null;
+      }
+      const hasCompletedStay = state.bookings.some(
+        (b) => b.propertyId === propertyId && b.customerId === currentUser.id && ['completed', 'confirmed'].includes(b.status)
+      );
+      const review = {
+        id: `rev-${Date.now()}`,
+        propertyId,
+        userId: currentUser.id,
+        userName: currentUser.name,
+        verifiedStay: hasCompletedStay,
+        rating: Number(rating),
+        categories,
+        comment: comment.trim(),
+        likes: [],
+        replies: [],
+        flagged: false,
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => {
+        const nextReviews = [review, ...prev.reviews];
+        const propReviews = nextReviews.filter((r) => r.propertyId === propertyId);
+        const avg = propReviews.reduce((sum, r) => sum + r.rating, 0) / propReviews.length;
+        const prop = prev.properties.find((p) => p.id === propertyId);
+        if (prop) {
+          addNotification(prop.ownerId, 'New review received', `${currentUser.name} rated ${prop.name} ${rating}/5.`, `/property/${prop.slug}`);
+        }
+        return {
+          ...prev,
+          reviews: nextReviews,
+          properties: prev.properties.map((p) =>
+            p.id === propertyId ? { ...p, rating: Math.round(avg * 10) / 10, reviewCount: propReviews.length } : p
+          ),
+        };
+      });
+      syncCollectionIfConfigured('reviews', review.id, review);
+      showToast(hasCompletedStay ? 'Verified stay review posted!' : 'Comment posted!');
+      return review;
+    },
+    [currentUser, openAuthModal, state.bookings, addNotification, showToast]
+  );
+
+  const toggleReviewLike = useCallback(
+    (reviewId) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        reviews: prev.reviews.map((r) => {
+          if (r.id !== reviewId) return r;
+          const liked = r.likes.includes(currentUser.id);
+          return {
+            ...r,
+            likes: liked ? r.likes.filter((id) => id !== currentUser.id) : [...r.likes, currentUser.id],
+          };
+        }),
+      }));
+    },
+    [currentUser, openAuthModal]
+  );
+
+  const addReviewReply = useCallback(
+    (reviewId, text, isOwner = false) => {
+      if (!currentUser || !text.trim()) return;
+      const reply = {
+        id: `rep-${Date.now()}`,
+        userId: currentUser.id,
+        userName: isOwner ? `${currentUser.name} (Owner)` : currentUser.name,
+        isOwner,
+        text: text.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        reviews: prev.reviews.map((r) => (r.id === reviewId ? { ...r, replies: [...(r.replies || []), reply] } : r)),
+      }));
+      showToast('Reply added');
+    },
+    [currentUser, showToast]
+  );
+
+  const flagReview = useCallback(
+    (reviewId, reason = 'Inappropriate content') => {
+      setState((prev) => ({
+        ...prev,
+        reviews: prev.reviews.map((r) => (r.id === reviewId ? { ...r, flagged: true } : r)),
+        reports: [
+          {
+            id: `rep-${Date.now()}`,
+            targetType: 'review',
+            targetId: reviewId,
+            targetName: `Review #${reviewId.slice(-4)}`,
+            reason,
+            reporterName: currentUser?.name || 'Anonymous',
+            status: 'open',
+            createdAt: new Date().toISOString(),
+          },
+          ...prev.reports,
+        ],
+      }));
+      showToast('Review reported for moderation', 'info');
+    },
+    [currentUser, showToast]
+  );
+
+  const startConversation = useCallback(
+    (property) => {
+      if (!currentUser) {
+        openAuthModal('login');
+        return null;
+      }
+      const existing = state.conversations.find(
+        (c) => c.propertyId === property.id && c.participants.includes(currentUser.id)
+      );
+      if (existing) return existing;
+      const conv = {
+        id: `conv-${Date.now()}`,
+        propertyId: property.id,
+        propertyName: property.name,
+        participants: [currentUser.id, property.ownerId],
+        participantNames: {
+          [currentUser.id]: currentUser.name,
+          [property.ownerId]: property.ownerName,
+        },
+        lastMessage: 'Started a conversation',
+        lastMessageAt: new Date().toISOString(),
+        messages: [],
+      };
+      setState((prev) => ({ ...prev, conversations: [conv, ...prev.conversations] }));
+      syncCollectionIfConfigured('conversations', conv.id, conv);
+      return conv;
+    },
+    [currentUser, openAuthModal, state.conversations]
+  );
+
+  const sendMessage = useCallback(
+    (conversationId, text, image = '') => {
+      if (!currentUser) return false;
+      const cleaned = String(text || '').trim();
+      if (!cleaned && !image) return false;
+      // Enforce no-numbers policy in chat (blocks ASCII & Unicode digits)
+      if (state.settings.chatNumbersBlocked && /\p{N}/u.test(cleaned)) {
+        showToast('Numbers are not allowed in chat. Send text or photos only.', 'error');
+        return false;
+      }
+      const msg = {
+        id: `m-${Date.now()}`,
+        senderId: currentUser.id,
+        senderName: currentUser.name,
+        text: cleaned,
+        image: image || '',
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        conversations: prev.conversations.map((c) => {
+          if (c.id !== conversationId) return c;
+          const otherId = c.participants.find((id) => id !== currentUser.id);
+          if (otherId) {
+            addNotification(
+              otherId,
+              `Message from ${currentUser.name}`,
+              image && !cleaned ? 'Sent a photo' : cleaned.slice(0, 80),
+              '/messages'
+            );
+          }
+          return {
+            ...c,
+            messages: [...(c.messages || []), msg],
+            lastMessage: image && !cleaned ? '📷 Photo' : msg.text,
+            lastMessageAt: msg.createdAt,
+          };
+        }),
+      }));
+      syncCollectionIfConfigured(`conversations/${conversationId}/messages`, msg.id, msg);
+      updateDocIfConfigured('conversations', conversationId, {
+        lastMessage: image && !cleaned ? '📷 Photo' : msg.text,
+        lastMessageAt: msg.createdAt,
+      });
+      return true;
+    },
+    [currentUser, state.settings.chatNumbersBlocked, addNotification, showToast]
+  );
+
+  const submitReport = useCallback(
+    ({ targetType, targetId, targetName, reason }) => {
+      const report = {
+        id: `rep-${Date.now()}`,
+        targetType,
+        targetId,
+        targetName,
+        reason,
+        reporterName: currentUser?.name || 'Guest',
+        status: 'open',
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({ ...prev, reports: [report, ...prev.reports] }));
+      syncCollectionIfConfigured('reports', report.id, report);
+      showToast('Report submitted. Our moderation team will review it.');
+    },
+    [currentUser, showToast]
+  );
+
+  const resolveReport = useCallback(
+    (reportId, status = 'resolved') => {
+      setState((prev) => ({
+        ...prev,
+        reports: prev.reports.map((r) => (r.id === reportId ? { ...r, status } : r)),
+      }));
+      addAuditLog(currentUser?.name || 'Admin', `Marked report ${status}`, reportId);
+      showToast(`Report ${status}`);
+    },
+    [addAuditLog, currentUser, showToast]
+  );
+
+  const markNotificationRead = useCallback((id) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
+    }));
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    if (!currentUser) return;
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => (n.userId === currentUser.id ? { ...n, read: true } : n)),
+    }));
+  }, [currentUser]);
+
+  const verifyOwner = useCallback(
+    (ownerId, verified = true) => {
+      const target = state.users.find((u) => u.id === ownerId);
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) => (u.id === ownerId ? { ...u, ownerVerified: verified } : u)),
+        properties: prev.properties.map((p) => (p.ownerId === ownerId ? { ...p, ownerVerified: verified } : p)),
+      }));
+      addAuditLog(currentUser?.name || 'Admin', verified ? 'Verified owner' : 'Unverified owner', target?.name || ownerId);
+      showToast(verified ? 'Owner verified!' : 'Verification removed', 'info');
+    },
+    [state.users, addAuditLog, currentUser, showToast]
+  );
+
+  const updateSubscription = useCallback(
+    (ownerId, planId) => {
+      const expiry = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) =>
+          u.id === ownerId ? { ...u, subscriptionPlan: planId, subscriptionExpiry: planId === 'free' ? null : expiry } : u
+        ),
+      }));
+      addAuditLog(currentUser?.name || 'Owner', 'Updated subscription', `${planId.toUpperCase()} plan`);
+      showToast(`Subscription updated to ${planId.toUpperCase()} plan`);
+    },
+    [addAuditLog, currentUser, showToast]
+  );
+
+  const updatePlatformSettings = useCallback(
+    (patch) => {
+      setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+      addAuditLog(currentUser?.name || 'Admin', 'Updated platform settings', Object.keys(patch).join(', '));
+      showToast('Platform settings saved');
+    },
+    [addAuditLog, currentUser, showToast]
+  );
+
+  const updateSubscriptionPlan = useCallback(
+    (planId, patch) => {
+      setState((prev) => ({
+        ...prev,
+        subscriptionPlans: prev.subscriptionPlans.map((p) => (p.id === planId ? { ...p, ...patch } : p)),
+      }));
+      showToast('Plan configuration updated');
+    },
+    [showToast]
+  );
+
+  const value = {
+    state,
+    currentUser,
+    isAuthenticated: Boolean(currentUser),
+    language,
+    setLanguage,
+    t,
+    autoLocationEnabled,
+    userLocation,
+    locatingUser,
+    toggleAutoLocation,
+    detectUserLocation,
+    toast,
+    showToast,
+    authModalOpen,
+    authModalTab,
+    openAuthModal,
+    closeAuthModal,
+    userFavourites,
+    userFollowing,
+    userFollowed,
+    userNotifications,
+    unreadNotificationsCount,
+    login,
+    register,
+    loginWithGoogle,
+    logout,
+    switchDemoRole,
+    updateProfile,
+    toggleFavourite,
+    toggleFollowUser,
+    getFollowerCount,
+    toggleFollowProperty,
+    createPost,
+    togglePostLike,
+    addPostComment,
+    sharePost,
+    purchasePremiumService,
+    updatePremiumService,
+    createProperty,
+    updateProperty,
+    deleteProperty,
+    approveProperty,
+    rejectProperty,
+    createBooking,
+    updateBookingStatus,
+    addReview,
+    toggleReviewLike,
+    addReviewReply,
+    flagReview,
+    startConversation,
+    sendMessage,
+    submitReport,
+    resolveReport,
+    markNotificationRead,
+    markAllNotificationsRead,
+    verifyOwner,
+    updateSubscription,
+    updatePlatformSettings,
+    updateSubscriptionPlan,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}
