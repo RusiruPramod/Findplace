@@ -5,7 +5,7 @@ import Navbar from './components/common/Navbar';
 import Footer from './components/common/Footer';
 import Toast from './components/common/Toast';
 import LoadingScreen from './components/common/LoadingScreen';
-import VisitorIntentPopup from './components/common/VisitorIntentPopup';
+import VisitorIntentPopup, { hasAnsweredIntent } from './components/common/VisitorIntentPopup';
 import AuthModal from './components/auth/AuthModal';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import HomePage from './pages/HomePage';
@@ -21,12 +21,21 @@ import OwnerDashboardPage from './pages/OwnerDashboardPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 
 export default function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [stage, setStage] = useState('loading'); // 'loading' -> 'intent' -> 'ready'
+
+  const handleLoadingDone = () => {
+    if (hasAnsweredIntent()) {
+      setStage('ready');
+    } else {
+      setStage('intent');
+    }
+  };
 
   return (
     <AppProvider>
       <BrowserRouter>
-        {showSplash && <LoadingScreen onComplete={() => setShowSplash(false)} />}
+        {stage === 'loading' && <LoadingScreen onComplete={handleLoadingDone} />}
+        <VisitorIntentPopup open={stage === 'intent'} onComplete={() => setStage('ready')} />
         <div className="flex min-h-screen flex-col bg-white text-slate-900">
           <Navbar />
           <main className="flex-1">
@@ -60,7 +69,6 @@ export default function App() {
             </Routes>
           </main>
           <Footer />
-          <VisitorIntentPopup />
           <AuthModal />
           <Toast />
         </div>
