@@ -13,7 +13,7 @@ import LocationPromptModal from './LocationPromptModal';
 
 const GOOGLE_LIBS = ['places'];
 
-function GoogleMapInner({ properties, center, selectedId, onSelect }) {
+function GoogleMapInner({ properties, center, zoom = 13, selectedId, onSelect, maskNames = false }) {
   const { isLoaded } = useJsApiLoader({
     id: 'findplace-google-maps',
     googleMapsApiKey,
@@ -28,13 +28,14 @@ function GoogleMapInner({ properties, center, selectedId, onSelect }) {
     );
   }
 
-  const selected = properties.find((p) => p.id === selectedId);
+  const selectedIndex = properties.findIndex((p) => p.id === selectedId);
+  const selected = selectedIndex >= 0 ? properties[selectedIndex] : null;
 
   return (
     <GoogleMap
       mapContainerStyle={{ width: '100%', height: '100%' }}
       center={center}
-      zoom={13}
+      zoom={zoom}
       options={{
         streetViewControl: false,
         mapTypeControl: false,
@@ -57,7 +58,9 @@ function GoogleMapInner({ properties, center, selectedId, onSelect }) {
       {selected && (
         <InfoWindowF position={{ lat: selected.lat, lng: selected.lng }} onCloseClick={() => onSelect(null)}>
           <div className="w-56 p-1">
-            <p className="text-sm font-bold text-slate-900">{selected.name}</p>
+            <p className="text-sm font-bold text-slate-900">
+              {maskNames ? `Result ${selectedIndex + 1}` : selected.name}
+            </p>
             <p className="text-xs text-slate-500">{selected.city}</p>
             <p className="mt-1 text-xs font-extrabold text-brand-600">{formatCurrency(selected.monthlyPrice)}/mo</p>
             <Link
@@ -87,6 +90,7 @@ function FreeOpenStreetMap({
   onSelect,
   heightClass = 'h-[480px]',
   onCenterChange,
+  maskNames = false,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -245,7 +249,11 @@ function FreeOpenStreetMap({
             <div className="flex min-w-0 flex-1 flex-col justify-between p-3">
               <div>
                 <div className="flex items-start justify-between gap-1">
-                  <h4 className="truncate text-sm font-bold text-slate-900">{selected.name}</h4>
+                  <h4 className="truncate text-sm font-bold text-slate-900">
+                    {maskNames
+                      ? `Result ${Math.max(1, properties.findIndex((p) => p.id === selected.id) + 1)}`
+                      : selected.name}
+                  </h4>
                   <button
                     type="button"
                     onClick={() => onSelect(null)}
@@ -317,11 +325,19 @@ export default function MapExplorer({
   onSelect,
   heightClass = 'h-[480px]',
   onCenterChange,
+  maskNames = false,
 }) {
   if (isGoogleMapsConfigured) {
     return (
       <div className={`w-full overflow-hidden rounded-2xl border border-slate-200 ${heightClass}`}>
-        <GoogleMapInner properties={properties} center={center} selectedId={selectedId} onSelect={onSelect} />
+        <GoogleMapInner
+          properties={properties}
+          center={center}
+          zoom={zoom}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          maskNames={maskNames}
+        />
       </div>
     );
   }
@@ -334,6 +350,7 @@ export default function MapExplorer({
       onSelect={onSelect}
       heightClass={heightClass}
       onCenterChange={onCenterChange}
+      maskNames={maskNames}
     />
   );
 }

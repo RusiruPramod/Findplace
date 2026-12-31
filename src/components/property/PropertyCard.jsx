@@ -81,9 +81,9 @@ export default function PropertyCard({
       {/* Body */}
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-2">
-          <Link to={`/property/${property.slug}`} className="min-w-0 flex-1">
+          <Link to={`/property/${property.slug}`} onClick={handleDetailsClick} className="min-w-0 flex-1">
             <h3 className="truncate text-base font-bold text-slate-900 group-hover:text-brand-600">
-              {property.name}
+              {resultNumber != null ? `Result ${resultNumber}` : property.name}
             </h3>
           </Link>
           <RatingPill rating={property.rating} count={property.reviewCount} />

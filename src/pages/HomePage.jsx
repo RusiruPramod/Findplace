@@ -2,29 +2,31 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   MapPin,
-  ShieldCheck,
   Search,
-  CalendarCheck,
+  LocateFixed,
+  Loader2,
+  CheckCircle2,
+  X,
   ArrowRight,
   Building2,
-  Sparkles,
-  CheckCircle2,
-  LocateFixed,
-  Navigation,
-  X,
+  ShieldCheck,
+  CalendarCheck,
   Radar,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BRAND } from '../config/brand';
-import { SRI_LANKA_DISTRICTS } from '../data/locations';
-import { haversineDistanceKm } from '../services/geo';
-import { findBoardingPlacesWithGemini, isGeminiConfigured, isIslandwideSriLankaQuery } from '../services/geminiPlaces';
-import SearchBar from '../components/property/SearchBar';
+import { SRI_LANKA_TOWNS, SRI_LANKA_DISTRICTS } from '../data/locations';
+import { haversineDistanceKm, getBrowserLocation } from '../services/geo';
+import {
+  findBoardingPlacesWithGemini,
+  isGeminiConfigured,
+  isIslandwideSriLankaQuery,
+} from '../services/geminiPlaces';
 import PropertyCard from '../components/property/PropertyCard';
 import MapExplorer from '../components/property/MapExplorer';
-import LocationPromptModal from '../components/property/LocationPromptModal';
-import SriLankaLocationSelect from '../components/property/SriLankaLocationSelect';
 import UnlockDetailsModal from '../components/payment/UnlockDetailsModal';
+
+const SRI_LANKA_CENTER = { lat: 7.8731, lng: 80.7718 };
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -37,7 +39,22 @@ export default function HomePage() {
     hasUnlockedProperty,
     showToast,
   } = useApp();
+
   const timerRef = useRef(null);
+  const suggestRef = useRef(null);
+
+  const [mapCenter, setMapCenter] = useState(SRI_LANKA_CENTER);
+  const [mapZoom, setMapZoom] = useState(8);
+  const [searchInput, setSearchInput] = useState('');
+  const [activeLabel, setActiveLabel] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [selectedMapId, setSelectedMapId] = useState(null);
+  const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationReadyLabel, setLocationReadyLabel] = useState('');
+  const [genderFilter, setGenderFilter] = useState('all');
+  const [aiStatus, setAiStatus] = useState('');
   const [unlockTarget, setUnlockTarget] = useState(null);
 
   useEffect(() => {
@@ -46,29 +63,75 @@ export default function HomePage() {
     };
   }, []);
 
-  // PickMe-style map search state — results stay hidden until user searches/selects a location
-  const [mapCenter, setMapCenter] = useState(BRAND.defaultCenter);
-  const [mapZoom, setMapZoom] = useState(13);
-  const [activeLabel, setActiveLabel] = useState('');
-  const [selectedMapId, setSelectedMapId] = useState(null);
-  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [genderFilter, setGenderFilter] = useState('all');
-  const [locationModalOpen, setLocationModalOpen] = useState(false);
-  const [aiStatus, setAiStatus] = useState('');
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (suggestRef.current && !suggestRef.current.contains(e.target)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
 
-  const approvedProperties = useMemo(() => {
-    const merged = [...state.properties.filter((p) => p.approvalStatus === 'approved'), ...aiProperties];
+  // All approved Sri Lankan boarding locations shown immediately on the map!
+  const allApprovedProperties = useMemo(() => {
+    const merged = [
+      ...state.properties.filter((p) => p.approvalStatus === 'approved'),
+      ...aiProperties,
+    ];
     const map = new Map();
     merged.forEach((p) => map.set(p.id, p));
     return Array.from(map.values());
   }, [state.properties, aiProperties]);
 
+  // Combined searchable location catalog (all Sri Lankan towns + districts)
+  const locationCatalog = useMemo(() => {
+    const townItems = SRI_LANKA_TOWNS.map((item) => ({
+      name: item.name,
+      sub: `${item.district} District`,
+      lat: item.lat,
+      lng: item.lng,
+    }));
+    const distItems = SRI_LANKA_DISTRICTS.map((d) => ({
+      name: d.name,
+      sub: `${d.province} Province`,
+      lat: d.lat,
+      lng: d.lng,
+    }));
+    const seen = new Set();
+    return [...townItems, ...distItems].filter((x) => {
+      const k = x.name.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, []);
+
+  // Randomize initial suggestions once per session for a fresh, professional auto-suggest feel
+  const defaultSuggestions = useMemo(() => {
+    const pool = [...locationCatalog];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = (i * 7 + 3) % (i + 1);
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, 6);
+  }, [locationCatalog]);
+
+  const suggestions = useMemo(() => {
+    const q = searchInput.trim().toLowerCase();
+    if (!q) return defaultSuggestions;
+    return locationCatalog
+      .filter((loc) => `${loc.name} ${loc.sub}`.toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [searchInput, locationCatalog, defaultSuggestions]);
+
+  // Filtered properties shown on map + below map
   const fetchedResults = useMemo(() => {
-    if (!hasSearched) return [];
+    if (!hasSearched) return allApprovedProperties;
     const islandwide = isIslandwideSriLankaQuery(activeLabel);
     const labelToken = activeLabel.toLowerCase().split('(')[0].split(',')[0].trim();
-    return approvedProperties
+
+    return allApprovedProperties
       .filter((p) => genderFilter === 'all' || p.gender === genderFilter)
       .map((p) => ({
         ...p,
@@ -79,36 +142,39 @@ export default function HomePage() {
         const withinNearbyRadius = p.distanceKm != null && p.distanceKm <= 25;
         const textMatch =
           labelToken &&
+          labelToken !== 'current location' &&
           labelToken !== 'selected map point' &&
           `${p.city} ${p.district} ${p.addressLabel} ${p.name}`.toLowerCase().includes(labelToken);
         return withinNearbyRadius || textMatch;
       })
       .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
-  }, [approvedProperties, hasSearched, mapCenter, genderFilter, activeLabel]);
+  }, [allApprovedProperties, hasSearched, mapCenter, genderFilter, activeLabel]);
 
   const triggerMapSearch = async (center, label = 'Selected location') => {
     if (timerRef.current) clearTimeout(timerRef.current);
     const islandwide = isIslandwideSriLankaQuery(label);
-    setMapCenter(islandwide ? { lat: 7.8731, lng: 80.7718 } : { lat: center.lat, lng: center.lng });
-    setMapZoom(islandwide ? 8 : 13);
+    const nextCenter = islandwide ? SRI_LANKA_CENTER : { lat: center.lat, lng: center.lng };
+    setMapCenter(nextCenter);
+    setMapZoom(islandwide ? 8 : 12);
     setActiveLabel(label);
+    setSearchInput(islandwide ? 'Sri Lanka' : label);
+    setShowSuggestions(false);
     setSelectedMapId(null);
-    setHasSearched(false);
     setIsSearching(true);
     setAiStatus('');
 
     if (isGeminiConfigured) {
-      setAiStatus('Searching Google via Gemini AI...');
+      setAiStatus(`Searching nearby boardings around ${label}...`);
       const res = await findBoardingPlacesWithGemini(label, center);
       if (res.items.length > 0) {
         addDiscoveredProperties(res.items);
         setAiStatus(
           res.source === 'gemini_google_search'
-            ? `Found ${res.items.length} places via Google AI Studio`
-            : `Found ${res.items.length} nearby places (${res.error || 'OpenStreetMap'})`
+            ? `Found ${res.items.length} places via Google Search`
+            : `Found ${res.items.length} nearby places`
         );
-      } else if (res.error) {
-        setAiStatus(`${res.error} — showing nearby Firestore & map listings`);
+      } else {
+        setAiStatus('');
       }
       setIsSearching(false);
       setHasSearched(true);
@@ -116,7 +182,58 @@ export default function HomePage() {
       timerRef.current = setTimeout(() => {
         setIsSearching(false);
         setHasSearched(true);
-      }, 550);
+      }, 380);
+    }
+  };
+
+  const handleUseMyLocation = async () => {
+    setIsLocating(true);
+    setLocationReadyLabel('');
+    try {
+      const coords = await getBrowserLocation();
+      const nearest = locationCatalog
+        .map((loc) => ({
+          ...loc,
+          dist: haversineDistanceKm(coords.lat, coords.lng, loc.lat, loc.lng),
+        }))
+        .sort((a, b) => a.dist - b.dist)[0];
+
+      const label = nearest ? `${nearest.name} (My Location)` : 'Current Location';
+      setSearchInput(label);
+      setLocationReadyLabel(label);
+      setShowSuggestions(false);
+      showToast(`Location selected: ${label}`);
+      await triggerMapSearch({ lat: coords.lat, lng: coords.lng }, label);
+    } catch {
+      if (userLocation?.lat && userLocation?.lng) {
+        const label = userLocation.label || 'Current Location';
+        setSearchInput(label);
+        setLocationReadyLabel(label);
+        await triggerMapSearch(userLocation, label);
+      } else {
+        showToast('Please allow location permission or search a town manually.', 'info');
+      }
+    } finally {
+      setIsLocating(false);
+    }
+  };
+
+  const handleManualSearchSubmit = (e) => {
+    e?.preventDefault();
+    const q = searchInput.trim();
+    if (!q) {
+      triggerMapSearch(SRI_LANKA_CENTER, 'Sri Lanka');
+      return;
+    }
+    const exact = locationCatalog.find((loc) => loc.name.toLowerCase() === q.toLowerCase());
+    const partial =
+      exact ||
+      locationCatalog.find((loc) => `${loc.name} ${loc.sub}`.toLowerCase().includes(q.toLowerCase()));
+
+    if (partial) {
+      triggerMapSearch({ lat: partial.lat, lng: partial.lng }, partial.name);
+    } else {
+      triggerMapSearch(mapCenter, q);
     }
   };
 
@@ -125,333 +242,282 @@ export default function HomePage() {
     setIsSearching(false);
     setHasSearched(false);
     setActiveLabel('');
+    setSearchInput('');
+    setLocationReadyLabel('');
     setSelectedMapId(null);
     setGenderFilter('all');
     setAiStatus('');
+    setMapCenter(SRI_LANKA_CENTER);
+    setMapZoom(8);
+  };
+
+  const handleViewDetails = (property) => {
+    if (hasUnlockedProperty(property.id)) {
+      navigate(`/property/${property.slug}`);
+    } else {
+      setUnlockTarget(property);
+    }
   };
 
   return (
     <div className="bg-white">
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-slate-100 bg-gradient-to-b from-brand-50/70 via-white to-white pb-14 pt-12 sm:pb-16 sm:pt-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">
-              <Sparkles className="h-3.5 w-3.5" />
-              {t.hero.badge}
-            </span>
-            <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-              {t.hero.title}
-            </h1>
-            <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-              {t.hero.subtitle}
+      {/* FULL-WIDTH, LARGE MAP FIRST — Visible Immediately on Mobile & Desktop */}
+      <section className="relative w-full bg-slate-100">
+        <MapExplorer
+          properties={fetchedResults}
+          center={mapCenter}
+          zoom={mapZoom}
+          selectedId={selectedMapId}
+          onSelect={setSelectedMapId}
+          onCenterChange={(c) => triggerMapSearch(c, c.label || 'Selected map point')}
+          heightClass="h-[56vh] min-h-[380px] sm:h-[64vh] sm:min-h-[500px] rounded-none border-x-0 border-t-0"
+          maskNames
+        />
+
+        {/* Minimal Searching Spinner (only while actively querying) */}
+        {isSearching && (
+          <div className="absolute inset-0 z-[500] flex flex-col items-center justify-center bg-white/75 backdrop-blur-[2px]">
+            <div className="relative flex h-14 w-14 items-center justify-center">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-500 opacity-35" />
+              <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-slate-950 text-white shadow-lg">
+                <Radar className="h-5 w-5 text-brand-400" />
+              </span>
+            </div>
+            <p className="mt-3 text-xs font-bold uppercase tracking-wider text-slate-900">
+              Finding nearby boardings...
             </p>
           </div>
-
-          <div className="mx-auto mt-8 max-w-5xl">
-            <SearchBar />
-          </div>
-
-          {/* Trust metrics */}
-          <div className="mx-auto mt-10 grid max-w-3xl grid-cols-3 gap-4 border-t border-slate-200/60 pt-8 text-center">
-            <div>
-              <p className="text-xl font-extrabold text-slate-900 sm:text-2xl">{approvedProperties.length}+</p>
-              <p className="text-xs font-medium text-slate-500">Sri Lanka Listings</p>
-            </div>
-            <div>
-              <p className="text-xl font-extrabold text-slate-900 sm:text-2xl">25</p>
-              <p className="text-xs font-medium text-slate-500">Districts Covered</p>
-            </div>
-            <div>
-              <p className="text-xl font-extrabold text-slate-900 sm:text-2xl">4.7★</p>
-              <p className="text-xs font-medium text-slate-500">Verified Stay Rating</p>
-            </div>
-          </div>
-        </div>
+        )}
       </section>
 
-      {/* Featured Boarding Places — Sri Lanka Map Search First, Results Images Appear ONLY After Searching */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">{t.sections.featuredTitle}</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Select any town across Sri Lanka (Galle, Matara, Kandy, Colombo, Jaffna, etc.) to discover nearby boarding places.
-            </p>
-          </div>
-          <Link to="/explore" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">
-            {t.sections.exploreAll} <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
+      {/* CLEAN SEARCH & LOCATION BAR DIRECTLY BELOW THE MAP */}
+      <section className="relative z-20 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <div className="-mt-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-xl sm:p-5">
+          <form onSubmit={handleManualSearchSubmit} className="space-y-3">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              {/* Auto-suggest location input */}
+              <div ref={suggestRef} className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="findplace-home-search"
+                  type="text"
+                  autoComplete="off"
+                  value={searchInput}
+                  onFocus={() => setShowSuggestions(true)}
+                  onChange={(e) => {
+                    setSearchInput(e.target.value);
+                    setLocationReadyLabel('');
+                    setShowSuggestions(true);
+                  }}
+                  placeholder="Search city, town or district..."
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-10 text-sm font-medium text-slate-900 placeholder-slate-400 transition-all focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-600/10"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchInput('');
+                      setLocationReadyLabel('');
+                      setShowSuggestions(true);
+                    }}
+                    aria-label="Clear search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
 
-        {/* Interactive Map Card with Full Sri Lanka Searchable Select Box */}
-        <div className="card mt-6 overflow-visible p-4 sm:p-5">
-          <div className="mb-4 grid gap-3 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-5">
-              <SriLankaLocationSelect
-                value={activeLabel}
-                placeholder="Search any town in Sri Lanka (Galle, Matara, Kandy...)"
-                allowAllOption={false}
-                onSelect={(loc) => triggerMapSearch({ lat: loc.lat, lng: loc.lng }, loc.name)}
-                onClear={resetSearch}
-              />
+                {showSuggestions && suggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl">
+                    {!searchInput.trim() && (
+                      <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Suggested Locations
+                      </p>
+                    )}
+                    {suggestions.map((loc) => (
+                      <button
+                        key={`${loc.name}-${loc.sub}`}
+                        type="button"
+                        onClick={() => {
+                          setSearchInput(loc.name);
+                          setLocationReadyLabel('');
+                          triggerMapSearch({ lat: loc.lat, lng: loc.lng }, loc.name);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-brand-50"
+                      >
+                        <MapPin className="h-4 w-4 shrink-0 text-brand-600" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-slate-900">{loc.name}</p>
+                          <p className="truncate text-[11px] text-slate-500">{loc.sub}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Use My Location button with crisp selection feedback */}
+              <button
+                type="button"
+                disabled={isLocating}
+                onClick={handleUseMyLocation}
+                className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold transition-all sm:text-sm ${
+                  locationReadyLabel
+                    ? 'border-brand-600 bg-brand-50 text-brand-700 ring-2 ring-brand-600/20'
+                    : 'border-slate-900 bg-slate-950 text-white hover:bg-slate-800'
+                }`}
+              >
+                {isLocating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : locationReadyLabel ? (
+                  <CheckCircle2 className="h-4 w-4 text-brand-600" />
+                ) : (
+                  <LocateFixed className="h-4 w-4" />
+                )}
+                <span>{isLocating ? 'Detecting...' : locationReadyLabel ? 'Location Set' : 'Use My Location'}</span>
+              </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 lg:col-span-7 lg:justify-end">
+            {/* Blue Search Nearby Button with Magnifying Glass right below */}
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
-                type="button"
-                onClick={() => triggerMapSearch({ lat: 7.8731, lng: 80.7718 }, 'Sri Lanka')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-100"
+                type="submit"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700 focus:outline-none focus:ring-4 focus:ring-brand-600/20 sm:flex-none sm:px-7"
               >
-                All Sri Lanka
+                <Search className="h-4 w-4" />
+                Search Nearby
               </button>
+
               <button
                 type="button"
-                onClick={() => setLocationModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
+                onClick={() => triggerMapSearch(SRI_LANKA_CENTER, 'Sri Lanka')}
+                className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
               >
-                <LocateFixed className="h-3.5 w-3.5" />
-                {userLocation ? 'Use Your Location' : 'Turn On Your Location'}
+                All Sri Lanka ({allApprovedProperties.length})
               </button>
 
               <select
                 value={genderFilter}
                 onChange={(e) => setGenderFilter(e.target.value)}
-                className="input-field w-auto py-2 text-xs font-semibold"
+                aria-label="Filter by gender"
+                className="rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-xs font-bold text-slate-700 focus:border-brand-600 focus:outline-none"
               >
-                <option value="all">All types</option>
-                <option value="female">Female only</option>
-                <option value="male">Male only</option>
-                <option value="both">Both / Mixed</option>
+                <option value="all">All Types</option>
+                <option value="female">Female Only</option>
+                <option value="male">Male Only</option>
+                <option value="both">Mixed / Both</option>
               </select>
 
-              {(hasSearched || isSearching) && (
-                <button type="button" onClick={resetSearch} className="btn-ghost py-2 px-2.5 text-xs text-slate-500">
+              {(hasSearched || searchInput) && (
+                <button
+                  type="button"
+                  onClick={resetSearch}
+                  className="inline-flex items-center gap-1 rounded-2xl px-3 py-3 text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                >
                   <X className="h-3.5 w-3.5" />
-                  Clear
+                  Reset
                 </button>
               )}
             </div>
-          </div>
+          </form>
 
-          {aiStatus && (
-            <p className="mb-3 text-xs font-medium text-brand-700">{aiStatus}</p>
+          {locationReadyLabel && (
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-600" />
+              <span>Your location is selected: {locationReadyLabel}</span>
+            </div>
           )}
+          {aiStatus && (
+            <p className="mt-2.5 text-xs font-semibold text-brand-700">{aiStatus}</p>
+          )}
+        </div>
+      </section>
 
-          {/* Map */}
-          <div className="relative">
-            <MapExplorer
-              properties={hasSearched ? fetchedResults : []}
-              center={mapCenter}
-              zoom={mapZoom}
-              selectedId={selectedMapId}
-              onSelect={setSelectedMapId}
-              onCenterChange={(c) => triggerMapSearch(c, c.label || 'Selected map point')}
-              heightClass="h-[380px] sm:h-[440px]"
-            />
-
-            {/* PickMe-style "Searching nearby boarding places..." overlay */}
-            {isSearching && (
-              <div className="absolute inset-0 z-[500] flex flex-col items-center justify-center rounded-2xl bg-white/80 backdrop-blur-[2px]">
-                <div className="relative flex h-16 w-16 items-center justify-center">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-40" />
-                  <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg">
-                    <Radar className="h-6 w-6 animate-pulse" />
-                  </span>
-                </div>
-                <p className="mt-4 text-sm font-bold text-slate-900">
-                  Finding nearby boarding places...
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {isGeminiConfigured ? `Searching Google & directory around ${activeLabel}` : `Searching around ${activeLabel}`}
-                </p>
-              </div>
-            )}
-
-            {/* Idle prompt chip at bottom of map when no search run yet */}
-            {!isSearching && !hasSearched && (
-              <div className="pointer-events-none absolute inset-x-4 bottom-4 z-[450] flex justify-center">
-                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 text-center shadow-card-hover backdrop-blur-sm">
-                  <Navigation className="h-4 w-4 shrink-0 text-brand-600" />
-                  <span className="text-xs font-semibold text-slate-700">
-                    Select any Sri Lankan town above or tap on the map to fetch nearby boarding places.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => triggerMapSearch(userLocation || BRAND.defaultCenter, userLocation?.label || 'Colombo')}
-                    className="btn-primary py-1.5 px-3 text-xs"
-                  >
-                    Search Nearby Now
-                  </button>
-                </div>
-              </div>
-            )}
+      {/* RESULTS SECTION — Real boarding names hidden as Result 1, Result 2, Result 3 */}
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-extrabold text-slate-950 sm:text-2xl">
+              {hasSearched
+                ? `${fetchedResults.length} Boarding ${fetchedResults.length === 1 ? 'Result' : 'Results'} near ${activeLabel}`
+                : `All Available Boardings (${allApprovedProperties.length})`}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Private boarding names and owner contacts are protected. Click View Details to unlock.
+            </p>
           </div>
+          <Link
+            to="/owner?new=1"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            <Building2 className="h-3.5 w-3.5" />
+            Advertise Boarding
+          </Link>
         </div>
 
-        {/* Results & Property Images List — Hidden normally, shown ONLY after searching */}
-        {isSearching && (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="card animate-pulse overflow-hidden">
-                <div className="aspect-[4/3] bg-slate-200" />
-                <div className="space-y-2.5 p-4">
-                  <div className="h-4 w-2/3 rounded bg-slate-200" />
-                  <div className="h-3 w-1/2 rounded bg-slate-100" />
-                  <div className="h-3 w-1/3 rounded bg-slate-100" />
-                </div>
-              </div>
-            ))}
+        {fetchedResults.length === 0 ? (
+          <div className="card p-10 text-center">
+            <p className="text-sm font-bold text-slate-900">No boardings found within 25 km of {activeLabel}.</p>
+            <p className="mt-1 text-xs text-slate-500">Try searching a nearby city or view all Sri Lanka listings.</p>
+            <button
+              type="button"
+              onClick={() => triggerMapSearch(SRI_LANKA_CENTER, 'Sri Lanka')}
+              className="btn-primary mt-4 text-xs"
+            >
+              Show All Sri Lanka
+            </button>
           </div>
-        )}
-
-        {hasSearched && !isSearching && (
-          <div className="mt-8">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  {fetchedResults.length} boarding {fetchedResults.length === 1 ? 'place' : 'places'} near{' '}
-                  <span className="text-brand-600">{activeLabel}</span>
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Sorted by closest distance within 25 km of {activeLabel} (includes nearby towns).
-                </p>
-              </div>
-              <button type="button" onClick={resetSearch} className="btn-secondary py-1.5 px-3 text-xs">
-                Hide results
-              </button>
-            </div>
-
-            {fetchedResults.length === 0 ? (
-              <div className="card p-8 text-center">
-                <p className="text-sm font-bold text-slate-800">No listings within 25 km of {activeLabel} yet.</p>
-                <p className="mt-1 text-xs text-slate-500">Try another town or browse all Sri Lanka listings in Explore.</p>
-                <button
-                  type="button"
-                  onClick={() => showToast('Tip: Owners can add listings in any of the 25 districts!', 'info')}
-                  className="btn-secondary mt-4 text-xs"
-                >
-                  Browse Explore
-                </button>
-              </div>
-            ) : (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {fetchedResults.map((property, index) => (
-                  <PropertyCard
-                    key={property.id}
-                    property={property}
-                    distanceKm={property.distanceKm}
-                    resultNumber={index + 1}
-                    onSelect={(p) => setSelectedMapId(p.id)}
-                    onViewDetails={(p) => {
-                      if (hasUnlockedProperty(p.id)) {
-                        navigate(`/property/${p.slug}`);
-                      } else {
-                        setUnlockTarget(p);
-                      }
-                    }}
-                  />
-                ))}
-              </div>
-            )}
+        ) : (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {fetchedResults.map((property, index) => (
+              <PropertyCard
+                key={property.id}
+                property={property}
+                distanceKm={property.distanceKm}
+                resultNumber={index + 1}
+                onSelect={(p) => setSelectedMapId(p.id)}
+                onViewDetails={handleViewDetails}
+              />
+            ))}
           </div>
         )}
       </section>
 
-      {/* How it works */}
-      <section className="mt-4 border-y border-slate-100 bg-slate-50/70 py-14">
+      {/* Clean How It Works */}
+      <section className="border-t border-slate-100 bg-slate-50/70 py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-xl text-center">
-            <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">{t.sections.howItWorks}</h2>
-            <p className="mt-2 text-sm text-slate-500">
-              {BRAND.name} combines PickMe-style map search, verified reviews, and simple reservations.
-            </p>
-          </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <h2 className="text-center text-lg font-extrabold text-slate-950 sm:text-xl">
+            {t.sections.howItWorks}
+          </h2>
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
             {[
               {
                 icon: Search,
-                title: '1. Search any Sri Lankan town',
-                desc: 'Choose Galle, Matara, Kandy, Colombo, or your GPS location to fetch nearby boarding places.',
+                title: '1. Search on the map',
+                desc: 'Use your current GPS location or search any town across Sri Lanka.',
               },
               {
                 icon: ShieldCheck,
-                title: '2. Verify & chat free',
-                desc: 'Check owner trust badges, real photos, price history, verified reviews, and chat text/photos safely.',
+                title: '2. Unlock verified details',
+                desc: 'Register and pay securely via PayHere to view exact address and owner contact.',
               },
               {
                 icon: CalendarCheck,
-                title: '3. Request & move in',
-                desc: 'Pick your room or bed, submit a booking request with hold protection, and receive confirmation.',
+                title: '3. Chat & book directly',
+                desc: 'Message owners, negotiate terms, and send booking requests in one place.',
               },
             ].map((step) => (
-              <div key={step.title} className="card p-6">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
-                  <step.icon className="h-5 w-5" />
+              <div key={step.title} className="rounded-2xl border border-slate-200/80 bg-white p-5">
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-white">
+                  <step.icon className="h-5 w-5 text-brand-400" />
                 </div>
-                <h3 className="mt-4 text-base font-bold text-slate-900">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-500">{step.desc}</p>
+                <h3 className="text-sm font-bold text-slate-950">{step.title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">{step.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
-
-      {/* All 25 Districts */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-card md:flex-row md:items-center md:justify-between md:p-8">
-          <div className="max-w-lg">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-600">
-              <MapPin className="h-3.5 w-3.5" />
-              Islandwide Coverage
-            </span>
-            <h3 className="mt-2 text-xl font-bold text-slate-900">Built for all 25 districts in Sri Lanka.</h3>
-            <p className="mt-2 text-sm text-slate-500">
-              Filter by any district or town — Colombo, Gampaha, Kalutara, Galle, Matara, Kandy, Kurunegala, Anuradhapura, Jaffna, and beyond.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {SRI_LANKA_DISTRICTS.slice(0, 12).map((d) => (
-              <Link
-                key={d.name}
-                to={`/explore?q=${encodeURIComponent(d.name)}`}
-                className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
-              >
-                <CheckCircle2 className="h-3 w-3" />
-                {d.name}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Owner CTA */}
-      <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-brand-600 p-8 text-white shadow-card-hover md:flex-row md:items-center md:p-10">
-          <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
-              <Building2 className="h-3.5 w-3.5" />
-              For Service Providers
-            </div>
-            <h2 className="mt-3 text-2xl font-extrabold sm:text-3xl">{t.sections.ownerCtaTitle}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-brand-100 sm:text-base">{t.sections.ownerCtaSub}</p>
-          </div>
-          <Link
-            to="/owner"
-            className="inline-flex shrink-0 items-center gap-2 rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-brand-700 shadow-sm transition-colors hover:bg-brand-50"
-          >
-            {t.sections.ownerCtaBtn}
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
-
-      <LocationPromptModal
-        open={locationModalOpen}
-        onClose={() => setLocationModalOpen(false)}
-        mode="picker"
-        onSelectLocation={(loc) => triggerMapSearch(loc, loc.label)}
-      />
 
       <UnlockDetailsModal
         open={Boolean(unlockTarget)}

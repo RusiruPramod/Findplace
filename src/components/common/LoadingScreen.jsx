@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Home, Search } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { BRAND } from '../../config/brand';
 
-export default function LoadingScreen({ onComplete, durationMs = 2200 }) {
+export default function LoadingScreen({ onComplete, durationMs = 1900 }) {
   const [progress, setProgress] = useState(0);
   const [fading, setFading] = useState(false);
 
@@ -10,76 +10,81 @@ export default function LoadingScreen({ onComplete, durationMs = 2200 }) {
     const start = Date.now();
     const tick = setInterval(() => {
       const elapsed = Date.now() - start;
-      const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
-      setProgress(pct);
+      const eased = 1 - Math.pow(1 - Math.min(1, elapsed / durationMs), 2.4);
+      setProgress(Math.min(100, Math.round(eased * 100)));
       if (elapsed >= durationMs) {
         clearInterval(tick);
         setFading(true);
         setTimeout(() => {
           onComplete?.();
-        }, 420);
+        }, 380);
       }
-    }, 30);
+    }, 24);
 
     return () => clearInterval(tick);
   }, [durationMs, onComplete]);
 
   return (
     <div
-      className={`fixed inset-0 z-[120] flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-sky-400 via-sky-300 to-sky-100 transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[120] flex flex-col items-center justify-center bg-white transition-opacity duration-400 ${
         fading ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       role="status"
       aria-label={`Loading ${BRAND.name}`}
     >
-      {/* Drifting white clouds */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="fp-cloud fp-cloud-1 absolute top-[14%] -left-40 flex items-end opacity-95">
-          <div className="h-12 w-20 rounded-full bg-white shadow-sm" />
-          <div className="-ml-8 h-16 w-24 rounded-full bg-white shadow-sm" />
-          <div className="-ml-8 h-10 w-16 rounded-full bg-white shadow-sm" />
-        </div>
-        <div className="fp-cloud fp-cloud-2 absolute top-[28%] -left-56 flex items-end opacity-90 scale-125">
-          <div className="h-10 w-16 rounded-full bg-white shadow-sm" />
-          <div className="-ml-6 h-14 w-20 rounded-full bg-white shadow-sm" />
-          <div className="-ml-6 h-9 w-14 rounded-full bg-white shadow-sm" />
-        </div>
-        <div className="fp-cloud fp-cloud-3 absolute bottom-[22%] -left-48 flex items-end opacity-85 scale-110">
-          <div className="h-11 w-18 rounded-full bg-white shadow-sm" />
-          <div className="-ml-7 h-15 w-22 rounded-full bg-white shadow-sm" />
-          <div className="-ml-7 h-10 w-16 rounded-full bg-white shadow-sm" />
-        </div>
-        <div className="fp-cloud fp-cloud-4 absolute top-[54%] -left-64 flex items-end opacity-75 scale-90">
-          <div className="h-10 w-16 rounded-full bg-white" />
-          <div className="-ml-6 h-14 w-20 rounded-full bg-white" />
-          <div className="-ml-5 h-9 w-14 rounded-full bg-white" />
-        </div>
-      </div>
+      {/* Subtle architectural grid backdrop */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.035]"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, #0f172a 1px, transparent 1px), linear-gradient(to bottom, #0f172a 1px, transparent 1px)',
+          backgroundSize: '44px 44px',
+        }}
+      />
 
-      {/* Center Emblem: House + Magnifying Glass */}
-      <div className="relative z-10 flex flex-col items-center text-center px-6">
-        <div className="relative mb-6 flex h-28 w-28 items-center justify-center rounded-3xl bg-white/95 shadow-2xl ring-4 ring-white/60">
-          <Home className="h-14 w-14 text-sky-600" strokeWidth={2.2} />
-          <div className="fp-lens-bob absolute -bottom-2 -right-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-lg ring-4 ring-white">
-            <Search className="h-6 w-6" strokeWidth={2.5} />
+      {/* Minimalist radial accent */}
+      <div className="pointer-events-none absolute h-72 w-72 rounded-full bg-brand-600/5 blur-3xl" />
+
+      <div className="relative z-10 flex flex-col items-center px-6 text-center">
+        {/* Precision Radar Logo Mark */}
+        <div className="relative mb-8 flex h-24 w-24 items-center justify-center">
+          <span className="absolute inset-0 rounded-3xl border border-brand-600/20 animate-ping" style={{ animationDuration: '2.2s' }} />
+          <span className="absolute inset-2 rounded-2xl border border-slate-900/10" />
+          <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-xl ring-1 ring-slate-800">
+            <MapPin className="h-8 w-8 text-brand-400" strokeWidth={2.2} />
+            <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-500 opacity-75" />
+              <span className="relative inline-flex h-3.5 w-3.5 rounded-full border-2 border-white bg-brand-600" />
+            </span>
           </div>
         </div>
 
-        <h1 className="text-3xl font-black tracking-tight text-slate-900 drop-shadow-sm sm:text-4xl">
-          {BRAND.name}
-        </h1>
-        <p className="mt-1.5 text-sm font-semibold text-sky-900/80">
-          Finding trusted boarding places across Sri Lanka...
+        {/* Brand Wordmark */}
+        <div className="flex items-center gap-1.5">
+          <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
+            Find<span className="text-brand-600">Place</span>
+          </h1>
+          <span className="mt-1 rounded-md bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-brand-700 ring-1 ring-brand-200/80">
+            LK
+          </span>
+        </div>
+
+        <p className="mt-2.5 text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
+          Sri Lanka Boarding Discovery
         </p>
 
-        {/* Smooth loading progress bar */}
-        <div className="mt-7 w-64 max-w-[78vw] overflow-hidden rounded-full bg-white/70 p-1 shadow-inner">
+        {/* Precision Linear Progress Bar */}
+        <div className="mt-9 w-56 overflow-hidden rounded-full bg-slate-100">
           <div
-            className="h-2.5 rounded-full bg-gradient-to-r from-sky-500 via-brand-600 to-sky-400 transition-all duration-100 ease-out"
+            className="h-1 rounded-full bg-gradient-to-r from-slate-950 via-brand-600 to-brand-400 transition-all duration-100 ease-out"
             style={{ width: `${progress}%` }}
           />
         </div>
-        <p className="mt-2 text-xs font-bold tabular-nums text-sky-900/75">{progress}%</p>
+
+        <div className="mt-3 flex items-center gap-2 text-[11px] font-bold tabular-nums text-slate-500">
+          <span className="h-1.5 w-1.5 rounded-full bg-brand-600" />
+          <span>INITIALIZING MAP · {progress}%</span>
+        </div>
       </div>
     </div>
   );
