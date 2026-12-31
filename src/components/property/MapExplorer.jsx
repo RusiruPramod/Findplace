@@ -59,7 +59,7 @@ function GoogleMapInner({ properties, center, zoom = 13, selectedId, onSelect, m
         <InfoWindowF position={{ lat: selected.lat, lng: selected.lng }} onCloseClick={() => onSelect(null)}>
           <div className="w-56 p-1">
             <p className="text-sm font-bold text-slate-900">
-              {maskNames ? `Result ${selectedIndex + 1}` : selected.name}
+              {maskNames ? `Result ${String(selectedIndex + 1).padStart(2, '0')}` : selected.name}
             </p>
             <p className="text-xs text-slate-500">{selected.city}</p>
             <p className="mt-1 text-xs font-extrabold text-brand-600">{formatCurrency(selected.monthlyPrice)}/mo</p>
@@ -251,7 +251,7 @@ function FreeOpenStreetMap({
                 <div className="flex items-start justify-between gap-1">
                   <h4 className="truncate text-sm font-bold text-slate-900">
                     {maskNames
-                      ? `Result ${Math.max(1, properties.findIndex((p) => p.id === selected.id) + 1)}`
+                      ? `Result ${String(Math.max(1, properties.findIndex((p) => p.id === selected.id) + 1)).padStart(2, '0')}`
                       : selected.name}
                   </h4>
                   <button

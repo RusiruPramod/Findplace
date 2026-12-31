@@ -78,7 +78,7 @@ export default function VisitorIntentPopup() {
         </div>
 
         <h2 id="visitor-intent-title" className="text-xl font-extrabold text-slate-950">
-          ඔබ සොයන්නේ කුමක්ද?
+          ඔබට අවශ්‍ය කුමක්ද?
         </h2>
         <p className="mt-1.5 text-sm text-slate-500">
           FindPlace වෙත සාදරයෙන් පිළිගනිමු. ඔබට අවශ්‍ය සේවාව තෝරන්න.
@@ -94,8 +94,10 @@ export default function VisitorIntentPopup() {
               <Search className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-950">මම බෝඩිමක් සොයමි</p>
-              <p className="text-xs text-slate-500">සිතියමෙන් ඔබට ළඟම ඇති බෝඩිම් පහසුවෙන් සොයාගන්න.</p>
+              <p className="text-sm font-bold text-slate-950">
+                මට නවාතැන් ස්ථානයක් සොයා ගැනීමට අවශ්‍යයි.
+              </p>
+              <p className="text-xs text-slate-500">සිතියමෙන් ඔබට ළඟම ඇති නවාතැන් පහසුවෙන් සොයාගන්න.</p>
             </div>
           </button>
 
@@ -108,8 +110,10 @@ export default function VisitorIntentPopup() {
               <Building2 className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-950">මගේ බෝඩිම ප්‍රචාරය කරන්න</p>
-              <p className="text-xs text-slate-500">ඔබගේ බෝඩිම් දැන්වීම පළකර පාරිභෝගිකයින් වෙත ළඟා වන්න.</p>
+              <p className="text-sm font-bold text-slate-950">
+                මට නවාතැන් ස්ථානයක් දැන්වීම් පළ කිරීමට අවශ්‍යයි.
+              </p>
+              <p className="text-xs text-slate-500">ඔබගේ දැන්වීම පළකර පාරිභෝගිකයින් වෙත ළඟා වන්න.</p>
             </div>
           </button>
         </div>

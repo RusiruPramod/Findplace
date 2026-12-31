@@ -54,6 +54,7 @@ const DEFAULT_FORM = {
   totalRooms: 2,
   availability: 'available',
   waterStatus: 'available',
+  electricityStatus: 'included',
   instantBooking: false,
   facilities: ['wifi', 'study_desk', 'cctv'],
   description: '',
@@ -187,6 +188,7 @@ export default function OwnerDashboardPage() {
       totalRooms: prop.totalRooms || prop.availableRooms,
       availability: prop.availability || 'available',
       waterStatus: prop.waterStatus || 'available',
+      electricityStatus: prop.electricityStatus || 'included',
       instantBooking: Boolean(prop.instantBooking),
       facilities: prop.facilities || [],
       description: prop.description || '',
@@ -251,6 +253,7 @@ export default function OwnerDashboardPage() {
           ? 'occupied'
           : form.availability,
       waterStatus: form.waterStatus || 'available',
+      electricityStatus: form.electricityStatus || 'included',
       instantBooking: Boolean(form.instantBooking),
       facilities: form.facilities,
       description: form.description.trim(),
@@ -843,6 +846,20 @@ export default function OwnerDashboardPage() {
                 {WATER_STATUSES.map((w) => (
                   <option key={w.value} value={w.value}>{w.label}</option>
                 ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">Electricity Status *</label>
+              <select
+                value={form.electricityStatus || 'included'}
+                onChange={(e) => setForm({ ...form, electricityStatus: e.target.value })}
+                className="input-field"
+              >
+                <option value="included">Included in Rent</option>
+                <option value="separate_meter">Separate Meter (Pay per use)</option>
+                <option value="backup_generator">Backup / Solar Available</option>
+                <option value="limited">Limited / Scheduled</option>
               </select>
             </div>
 

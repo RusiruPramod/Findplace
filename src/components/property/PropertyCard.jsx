@@ -49,8 +49,8 @@ export default function PropertyCard({
         {/* Top badges */}
         <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
           {resultNumber != null && (
-            <span className="rounded-lg bg-slate-900/85 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-sm">
-              Result {resultNumber}
+            <span className="rounded-lg bg-slate-950/90 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-sm">
+              Result {String(resultNumber).padStart(2, '0')}
             </span>
           )}
           {property.featured && <FeaturedBadge />}
@@ -83,7 +83,7 @@ export default function PropertyCard({
         <div className="flex items-start justify-between gap-2">
           <Link to={`/property/${property.slug}`} onClick={handleDetailsClick} className="min-w-0 flex-1">
             <h3 className="truncate text-base font-bold text-slate-900 group-hover:text-brand-600">
-              {resultNumber != null ? `Result ${resultNumber}` : property.name}
+              {resultNumber != null ? `Result ${String(resultNumber).padStart(2, '0')}` : property.name}
             </h3>
           </Link>
           <RatingPill rating={property.rating} count={property.reviewCount} />
