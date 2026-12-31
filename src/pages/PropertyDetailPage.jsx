@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   MapPin,
@@ -44,6 +44,7 @@ import LocationPromptModal from '../components/property/LocationPromptModal';
 import PropertyCard from '../components/property/PropertyCard';
 import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
+import UnlockDetailsModal from '../components/payment/UnlockDetailsModal';
 import { buildPropertyPlaceholder, handleImageError } from '../utils/imageFallback';
 
 export default function PropertyDetailPage() {
@@ -71,6 +72,8 @@ export default function PropertyDetailPage() {
     submitReport,
     showToast,
     openAuthModal,
+    hasUnlockedProperty,
+    recordListingView,
   } = useApp();
 
   const property = useMemo(
@@ -94,6 +97,17 @@ export default function PropertyDetailPage() {
   const [reportReason, setReportReason] = useState('');
   const [showPriceHistory, setShowPriceHistory] = useState(false);
   const [directionsOpen, setDirectionsOpen] = useState(false);
+  const [unlockModalOpen, setUnlockModalOpen] = useState(false);
+
+  const isListingUnlocked = property ? hasUnlockedProperty(property.id) : false;
+  const unlockFeeLkr = Number(state.settings?.detailUnlockFeeLkr ?? 20);
+
+  useEffect(() => {
+    if (property?.id) {
+      recordListingView(property.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [property?.id]);
 
   // Review composer
   const [reviewText, setReviewText] = useState('');
@@ -255,6 +269,30 @@ export default function PropertyDetailPage() {
         <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
           {property.name}
         </h1>
+        {!isListingUnlocked && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900">
+                  Private details are locked
+                </p>
+                <p className="text-xs text-slate-600">
+                  Register and pay {formatCurrency(unlockFeeLkr)} via PayHere to unlock exact address, owner phone, direct chat, and booking requests.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUnlockModalOpen(true)}
+              className="btn-primary shrink-0 text-xs"
+            >
+              Unlock Details ({formatCurrency(unlockFeeLkr)})
+            </button>
+          </div>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-600">
           <span className="inline-flex items-center gap-1">
             <MapPin className="h-4 w-4 text-brand-600" />
@@ -919,6 +957,13 @@ export default function PropertyDetailPage() {
         onClose={() => setDirectionsOpen(false)}
         mode="directions"
         destination={property}
+      />
+
+      <UnlockDetailsModal
+        open={unlockModalOpen}
+        onClose={() => setUnlockModalOpen(false)}
+        property={property}
+        onUnlocked={() => setUnlockModalOpen(false)}
       />
     </div>
   );

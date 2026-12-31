@@ -34,12 +34,15 @@ export default function AdminDashboardPage() {
     syncAllPropertiesToFirestore,
     updateSubscriptionPlan,
     updatePremiumService,
+    verifyOwnerPayment,
     switchDemoRole,
     openAuthModal,
   } = useApp();
 
   const [tab, setTab] = useState('overview');
   const [commission, setCommission] = useState(state.settings.commissionPercent);
+  const [detailUnlockFee, setDetailUnlockFee] = useState(state.settings.detailUnlockFeeLkr ?? 20);
+  const [ownerListingFee, setOwnerListingFee] = useState(state.settings.ownerListingFeeLkr ?? 500);
   const [registrationFee, setRegistrationFee] = useState(state.settings.registrationFeeLkr || 0);
   const [featuredPrice, setFeaturedPrice] = useState(state.settings.featuredAdPriceLkr);
   const [guestLimit, setGuestLimit] = useState(state.settings.guestPreviewLimit || 4);
@@ -553,6 +556,36 @@ export default function AdminDashboardPage() {
             <div className="card p-6 space-y-4">
               <h3 className="text-base font-bold text-slate-900">Revenue &amp; Approval Config</h3>
               <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  User Detail-Unlock Fee (LKR)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={detailUnlockFee}
+                  onChange={(e) => setDetailUnlockFee(Number(e.target.value))}
+                  className="input-field"
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Charged via PayHere when seekers unlock full boarding details. Updates automatically across the site.
+                </p>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Owner Listing Fee (LKR)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={ownerListingFee}
+                  onChange={(e) => setOwnerListingFee(Number(e.target.value))}
+                  className="input-field"
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Charged per owner boarding advertisement (PayHere or bank deposit).
+                </p>
+              </div>
+              <div>
                 <label className="mb-1 block text-xs font-bold text-slate-600">Booking Commission (%)</label>
                 <input
                   type="number"
@@ -616,7 +649,9 @@ export default function AdminDashboardPage() {
                 onClick={() =>
                   updatePlatformSettings({
                     commissionPercent: commission,
-                    registrationFeeLkr: registrationFee,
+                    detailUnlockFeeLkr: detailUnlockFee,
+                    ownerListingFeeLkr: ownerListingFee,
+                    registrationFeeLkr: ownerListingFee,
                     featuredAdPriceLkr: featuredPrice,
                     guestPreviewLimit: guestLimit,
                     chatNumbersBlocked,
@@ -627,6 +662,61 @@ export default function AdminDashboardPage() {
               >
                 Save Platform Settings
               </button>
+
+              {/* PayHere & Bank Deposit Receipt Verification */}
+              <div className="border-t border-slate-100 pt-5">
+                <h4 className="mb-2 text-sm font-bold text-slate-900">Payments &amp; Bank Receipts</h4>
+                {(state.payments || []).length === 0 ? (
+                  <p className="text-xs text-slate-500">No PayHere or bank deposit transactions recorded yet.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {(state.payments || []).map((pay) => (
+                      <div
+                        key={pay.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {pay.purpose === 'owner_listing' ? 'Owner Listing Fee' : 'Detail Unlock'} ·{' '}
+                            {formatCurrency(pay.amountLkr)}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {pay.userName} · {pay.method?.toUpperCase()} · Status: {pay.status}
+                          </p>
+                          {pay.receiptUrl && (
+                            <a
+                              href={pay.receiptUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[11px] font-semibold text-brand-600 hover:underline"
+                            >
+                              View uploaded receipt
+                            </a>
+                          )}
+                        </div>
+                        {pay.status === 'pending_verification' && (
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => verifyOwnerPayment(pay.id, true)}
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => verifyOwnerPayment(pay.id, false)}
+                              className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="space-y-6">

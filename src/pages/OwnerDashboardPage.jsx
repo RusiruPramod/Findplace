@@ -21,6 +21,8 @@ import { FACILITIES, PROPERTY_TYPES, AVAILABILITY_STATUSES, WATER_STATUSES } fro
 import { COLOMBO_CITIES, SRI_LANKA_DISTRICTS } from '../data/locations';
 import { formatCurrency, formatDate } from '../services/geo';
 import { uploadPropertyMedia } from '../services/store';
+import { initiatePayHereCheckout } from '../services/payhere';
+import { BRAND } from '../config/brand';
 import {
   GenderBadge,
   AvailabilityBadge,
@@ -73,10 +75,16 @@ export default function OwnerDashboardPage() {
     addReviewReply,
     updateSubscription,
     purchasePremiumService,
+    recordOwnerPayment,
     openAuthModal,
     switchDemoRole,
     showToast,
   } = useApp();
+
+  const listingFeeLkr = Number(state.settings?.ownerListingFeeLkr ?? 500);
+  const [paymentModalProp, setPaymentModalProp] = useState(null);
+  const [receiptUploading, setReceiptUploading] = useState(false);
+  const [payingOnline, setPayingOnline] = useState(false);
 
   const [tab, setTab] = useState('properties');
   const [modalOpen, setModalOpen] = useState(false);
@@ -268,9 +276,66 @@ export default function OwnerDashboardPage() {
     if (editingId) {
       updateProperty(editingId, payload);
     } else {
-      createProperty(payload);
+      const created = createProperty({ ...payload, paymentStatus: 'pending_payment' });
+      setPaymentModalProp(created || { id: `pending-${Date.now()}`, name: payload.name });
+      showToast('Your advertisement has been received. Complete the payment and verification process to publish your listing.');
     }
     setModalOpen(false);
+  };
+
+  const handleOwnerPayHere = async (prop) => {
+    if (!prop?.id) return;
+    setPayingOnline(true);
+    try {
+      const orderId = `FP-LIST-${prop.id}-${Date.now()}`;
+      const result = await initiatePayHereCheckout({
+        orderId,
+        amountLkr: listingFeeLkr,
+        itemTitle: `Listing Fee: ${prop.name}`,
+        customer: currentUser,
+        purpose: 'owner_listing',
+        propertyId: prop.id,
+      });
+      if (result.verified) {
+        await recordOwnerPayment({
+          propertyId: prop.id,
+          amountLkr: listingFeeLkr,
+          method: 'payhere',
+          orderId: result.orderId || orderId,
+          status: 'success',
+        });
+        showToast('Online payment verified! Listing sent for admin publication approval.');
+        setPaymentModalProp(null);
+      } else if (result.requiresBackendWebhook) {
+        showToast('PayHere checkout opened. Status updates after backend verification.', 'info');
+      }
+    } catch (err) {
+      showToast(err.message || 'PayHere payment failed', 'error');
+    } finally {
+      setPayingOnline(false);
+    }
+  };
+
+  const handleReceiptUpload = async (e, prop) => {
+    const file = e.target.files?.[0];
+    if (!file || !prop?.id) return;
+    setReceiptUploading(true);
+    try {
+      const url = await uploadPropertyMedia(currentUser.id, `receipt-${prop.id}`, file);
+      await recordOwnerPayment({
+        propertyId: prop.id,
+        amountLkr: listingFeeLkr,
+        method: 'bank_deposit',
+        receiptUrl: url,
+        status: 'pending_verification',
+      });
+      showToast('Receipt uploaded! Status set to Pending Verification.');
+      setPaymentModalProp(null);
+    } catch {
+      showToast('Failed to upload receipt', 'error');
+    } finally {
+      setReceiptUploading(false);
+    }
   };
 
   const tabs = [
@@ -299,6 +364,22 @@ export default function OwnerDashboardPage() {
           <Plus className="h-4 w-4" />
           Add Boarding Property
         </button>
+      </div>
+
+      {/* Owner Listing Fee & WhatsApp Support Banner */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/80 px-4 py-3 text-xs">
+        <div className="text-slate-700">
+          <span className="font-bold text-slate-900">Listing Fee: {formatCurrency(listingFeeLkr)}</span> per advertisement.
+          Pay online via PayHere or upload a bank deposit receipt for admin verification.
+        </div>
+        <a
+          href={`https://wa.me/${BRAND.supportWhatsapp}?text=${encodeURIComponent('Hi FindPlace, I need assistance with payment for my boarding advertisement.')}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+        >
+          WhatsApp Payment Support
+        </a>
       </div>
 
       {/* KPI Row */}
@@ -912,6 +993,71 @@ export default function OwnerDashboardPage() {
             {editingId ? 'Save Changes' : 'Submit Boarding Property'}
           </button>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(paymentModalProp)}
+        onClose={() => setPaymentModalProp(null)}
+        title="Complete Listing Payment"
+        subtitle={paymentModalProp?.name || 'Boarding Advertisement'}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+            Your advertisement has been received. Complete the payment and verification process to publish your listing.
+          </p>
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600">Owner Listing Fee</span>
+              <span className="text-xl font-black text-slate-900">{formatCurrency(listingFeeLkr)}</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={payingOnline}
+            onClick={() => handleOwnerPayHere(paymentModalProp)}
+            className="btn-primary w-full py-3"
+          >
+            <CreditCard className="h-4 w-4" />
+            {payingOnline ? 'Opening PayHere...' : `Pay ${formatCurrency(listingFeeLkr)} with PayHere`}
+          </button>
+
+          <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center">
+            <p className="text-xs font-bold text-slate-800">Option 2: Bank Deposit</p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              Upload your payment receipt for admin verification.
+            </p>
+            <label className="btn-secondary mt-3 cursor-pointer text-xs">
+              <Upload className="h-4 w-4" />
+              {receiptUploading ? 'Uploading receipt...' : 'Upload Payment Receipt'}
+              <input
+                type="file"
+                accept="image/*,.pdf"
+                className="hidden"
+                onChange={(e) => handleReceiptUpload(e, paymentModalProp)}
+              />
+            </label>
+          </div>
+
+          <a
+            href={`https://wa.me/${BRAND.supportWhatsapp}?text=${encodeURIComponent(`Hi FindPlace, I need payment help for my listing: ${paymentModalProp?.name || ''}`)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+          >
+            WhatsApp Payment Assistance
+          </a>
+
+          <button
+            type="button"
+            onClick={() => setPaymentModalProp(null)}
+            className="w-full text-center text-xs font-semibold text-slate-500 hover:text-slate-700"
+          >
+            Save as Draft / Pay Later
+          </button>
+        </div>
       </Modal>
     </div>
   );

@@ -7,11 +7,27 @@ import { formatCurrency, formatDistance } from '../../services/geo';
 import { estimateTravelTimeMinutes, formatTravelTime } from '../../services/googlePlaces';
 import { buildPropertyPlaceholder, handleImageError } from '../../utils/imageFallback';
 
-export default function PropertyCard({ property, distanceKm, compact = false, onSelect }) {
+export default function PropertyCard({
+  property,
+  distanceKm,
+  compact = false,
+  onSelect,
+  resultNumber,
+  onViewDetails,
+}) {
   const { userFavourites, toggleFavourite, t } = useApp();
   const isSaved = userFavourites.includes(property.id);
   const coverImage = property.images?.[0] || buildPropertyPlaceholder(property.name);
   const travelMins = distanceKm != null ? estimateTravelTimeMinutes(distanceKm, 'driving') : null;
+  const likeCount = property.likeCount ?? (property.favCount || 0) + (isSaved ? 1 : 0);
+
+  const handleDetailsClick = (e) => {
+    if (onViewDetails) {
+      e.preventDefault();
+      e.stopPropagation();
+      onViewDetails(property);
+    }
+  };
 
   return (
     <article
@@ -20,7 +36,7 @@ export default function PropertyCard({ property, distanceKm, compact = false, on
     >
       {/* Image */}
       <div className={`relative overflow-hidden bg-slate-100 ${compact ? 'aspect-[16/9]' : 'aspect-[4/3]'}`}>
-        <Link to={`/property/${property.slug}`} className="block h-full w-full">
+        <Link to={`/property/${property.slug}`} onClick={handleDetailsClick} className="block h-full w-full">
           <img
             src={coverImage}
             alt={property.name}
@@ -32,6 +48,11 @@ export default function PropertyCard({ property, distanceKm, compact = false, on
 
         {/* Top badges */}
         <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+          {resultNumber != null && (
+            <span className="rounded-lg bg-slate-900/85 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-sm">
+              Result {resultNumber}
+            </span>
+          )}
           {property.featured && <FeaturedBadge />}
           <GenderBadge gender={property.gender} />
         </div>
@@ -95,21 +116,28 @@ export default function PropertyCard({ property, distanceKm, compact = false, on
 
         <div className="mt-auto pt-4">
           <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
-            <BedDouble className="h-3.5 w-3.5 text-slate-400" />
-            <span>
-              {(property.availablePersons ?? property.availableBeds ?? 0) > 0
-                ? `${property.availablePersons ?? property.availableBeds} person(s) open`
-                : 'Waitlist open'}
-            </span>
-          </div>
-          <Link
-            to={`/property/${property.slug}`}
-            className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700"
-          >
-            {t.common.viewDetails}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+            <div className="flex items-center gap-3 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1">
+                <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
+                <span className="font-semibold tabular-nums">{likeCount}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <BedDouble className="h-3.5 w-3.5 text-slate-400" />
+                <span>
+                  {(property.availablePersons ?? property.availableBeds ?? 0) > 0
+                    ? `${property.availablePersons ?? property.availableBeds} open`
+                    : 'Waitlist'}
+                </span>
+              </span>
+            </div>
+            <Link
+              to={`/property/${property.slug}`}
+              onClick={handleDetailsClick}
+              className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700"
+            >
+              {t.common.viewDetails}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
       </div>

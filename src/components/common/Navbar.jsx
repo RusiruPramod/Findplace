@@ -27,6 +27,7 @@ export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const {
+    state,
     currentUser,
     t,
     language,
@@ -38,7 +39,13 @@ export default function Navbar() {
     switchDemoRole,
     openAuthModal,
     logout,
+    isFollowingPlatform,
+    toggleFollowPlatform,
+    platformFollowerCount,
   } = useApp();
+
+  const liveUserCount = state.users?.length || 0;
+  const liveProviderCount = (state.users || []).filter((u) => u.role === 'owner').length;
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -107,6 +114,26 @@ export default function Navbar() {
 
           {/* Right Actions */}
           <div className="flex items-center gap-2">
+            {/* Live counts & Follow FindPlace */}
+            <div className="hidden items-center gap-1.5 rounded-xl bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200 xl:flex">
+              <span>{liveUserCount} Users</span>
+              <span className="text-slate-300">·</span>
+              <span>{liveProviderCount} Providers</span>
+            </div>
+            <button
+              type="button"
+              onClick={toggleFollowPlatform}
+              className={`hidden items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition-colors sm:inline-flex ${
+                isFollowingPlatform
+                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                  : 'bg-sky-50 text-sky-700 ring-1 ring-sky-200 hover:bg-sky-100'
+              }`}
+            >
+              <span>{isFollowingPlatform ? 'Following' : 'Follow'}</span>
+              <span className="rounded-md bg-white/80 px-1.5 py-0.5 text-[10px] tabular-nums">
+                {platformFollowerCount}
+              </span>
+            </button>
             {/* Portal quick links */}
             {currentUser?.role === 'owner' && (
               <Link

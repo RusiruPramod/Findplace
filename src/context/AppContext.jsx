@@ -1278,6 +1278,203 @@ export function AppProvider({ children }) {
     [showToast]
   );
 
+  // --- FindPlace Detail Unlock & Payment Verification ---
+  const hasUnlockedProperty = useCallback(
+    (propertyId) => {
+      if (!propertyId) return false;
+      if (!currentUser) return false;
+      if (currentUser.role === 'admin') return true;
+      const prop = state.properties.find((p) => p.id === propertyId);
+      if (prop && prop.ownerId === currentUser.id) return true;
+      const unlocks = Array.isArray(state.detailUnlocks) ? state.detailUnlocks : [];
+      return unlocks.some((u) => u.userId === currentUser.id && u.propertyId === propertyId && u.verified);
+    },
+    [currentUser, state.properties, state.detailUnlocks]
+  );
+
+  const verifyAndRecordUnlockPayment = useCallback(
+    async ({ propertyId, orderId, amountLkr, method = 'payhere', paymentId = '', status = 'success' }) => {
+      const userId = currentUser?.id || 'guest';
+      const nowIso = new Date().toISOString();
+      const paymentRecord = {
+        id: orderId || `pay-${Date.now()}`,
+        orderId: orderId || `pay-${Date.now()}`,
+        paymentId: paymentId || '',
+        userId,
+        userName: currentUser?.name || 'User',
+        userEmail: currentUser?.email || '',
+        propertyId,
+        purpose: 'detail_unlock',
+        method,
+        amountLkr: Number(amountLkr ?? state.settings?.detailUnlockFeeLkr ?? 20),
+        currency: 'LKR',
+        status,
+        createdAt: nowIso,
+        verifiedAt: status === 'success' ? nowIso : null,
+      };
+      setState((prev) => {
+        const payments = Array.isArray(prev.payments) ? prev.payments : [];
+        const unlocks = Array.isArray(prev.detailUnlocks) ? prev.detailUnlocks : [];
+        const nextUnlocks =
+          status === 'success'
+            ? [
+                ...unlocks.filter((u) => !(u.userId === userId && u.propertyId === propertyId)),
+                { id: `${userId}_${propertyId}`, userId, propertyId, orderId: paymentRecord.orderId, amountLkr: paymentRecord.amountLkr, verified: true, unlockedAt: nowIso },
+              ]
+            : unlocks;
+        return {
+          ...prev,
+          payments: [paymentRecord, ...payments],
+          detailUnlocks: nextUnlocks,
+        };
+      });
+      await syncCollectionIfConfigured('payments', paymentRecord.id, paymentRecord);
+      if (status === 'success') {
+        await syncCollectionIfConfigured('detailUnlocks', `${userId}_${propertyId}`, {
+          userId,
+          propertyId,
+          orderId: paymentRecord.orderId,
+          amountLkr: paymentRecord.amountLkr,
+          verified: true,
+          unlockedAt: nowIso,
+        });
+        showToast('Payment verified! Full boarding details unlocked.');
+      }
+      return paymentRecord;
+    },
+    [currentUser, state.settings, showToast]
+  );
+
+  const recordOwnerPayment = useCallback(
+    async ({ propertyId, amountLkr, method, receiptUrl = '', orderId = '', status = 'pending_verification' }) => {
+      const nowIso = new Date().toISOString();
+      const paymentRecord = {
+        id: orderId || `owner-pay-${Date.now()}`,
+        orderId: orderId || `owner-pay-${Date.now()}`,
+        userId: currentUser?.id || 'owner',
+        userName: currentUser?.name || 'Owner',
+        userEmail: currentUser?.email || '',
+        propertyId,
+        purpose: 'owner_listing',
+        method,
+        receiptUrl,
+        amountLkr: Number(amountLkr ?? state.settings?.ownerListingFeeLkr ?? 500),
+        currency: 'LKR',
+        status,
+        createdAt: nowIso,
+        verifiedAt: status === 'success' ? nowIso : null,
+      };
+      const listingPatch = {
+        paymentStatus: status === 'success' ? 'paid' : status,
+        paymentMethod: method,
+        paymentReceiptUrl: receiptUrl || undefined,
+        approvalStatus: status === 'success' ? 'pending' : 'pending_payment',
+        updatedAt: nowIso,
+      };
+      setState((prev) => {
+        const payments = Array.isArray(prev.payments) ? prev.payments : [];
+        return {
+          ...prev,
+          payments: [paymentRecord, ...payments],
+          properties: prev.properties.map((p) => (p.id === propertyId ? { ...p, ...listingPatch } : p)),
+        };
+      });
+      await syncCollectionIfConfigured('payments', paymentRecord.id, paymentRecord);
+      await updateDocIfConfigured('properties', propertyId, listingPatch);
+      return paymentRecord;
+    },
+    [currentUser, state.settings]
+  );
+
+  const verifyOwnerPayment = useCallback(
+    async (paymentId, approve = true) => {
+      const nowIso = new Date().toISOString();
+      const target = (Array.isArray(state.payments) ? state.payments : []).find((p) => p.id === paymentId);
+      if (!target) return;
+      const newStatus = approve ? 'success' : 'rejected';
+      setState((prev) => ({
+        ...prev,
+        payments: (prev.payments || []).map((p) =>
+          p.id === paymentId ? { ...p, status: newStatus, verifiedAt: nowIso, verifiedBy: currentUser?.id || 'admin' } : p
+        ),
+        properties:
+          target.propertyId && target.purpose === 'owner_listing'
+            ? prev.properties.map((prop) =>
+                prop.id === target.propertyId
+                  ? {
+                      ...prop,
+                      paymentStatus: approve ? 'paid' : 'rejected',
+                      approvalStatus: approve ? 'pending' : 'rejected',
+                      updatedAt: nowIso,
+                    }
+                  : prop
+              )
+            : prev.properties,
+      }));
+      await updateDocIfConfigured('payments', paymentId, { status: newStatus, verifiedAt: nowIso });
+      if (target.propertyId && target.purpose === 'owner_listing') {
+        await updateDocIfConfigured('properties', target.propertyId, {
+          paymentStatus: approve ? 'paid' : 'rejected',
+          approvalStatus: approve ? 'pending' : 'rejected',
+        });
+      }
+      showToast(approve ? 'Receipt verified! Listing sent for approval.' : 'Payment receipt rejected.');
+    },
+    [state.payments, currentUser, showToast]
+  );
+
+  // --- Follow FindPlace Platform ---
+  const [isFollowingPlatform, setIsFollowingPlatform] = useState(() => {
+    try {
+      return localStorage.getItem('findplace_following_platform_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleFollowPlatform = useCallback(() => {
+    setIsFollowingPlatform((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('findplace_following_platform_v1', String(next));
+      } catch {
+        // Ignore
+      }
+      const actorId = currentUser?.id || `visitor-${Date.now()}`;
+      setState((s) => {
+        const list = Array.isArray(s.platformFollowers) ? s.platformFollowers : [];
+        const updated = next
+          ? Array.from(new Set([...list, actorId]))
+          : list.filter((id) => id !== actorId && !id.startsWith('visitor-'));
+        return { ...s, platformFollowers: updated };
+      });
+      showToast(next ? 'You are now following FindPlace!' : 'Unfollowed FindPlace.');
+      return next;
+    });
+  }, [currentUser, showToast]);
+
+  const recordListingView = useCallback(
+    (propertyId) => {
+      if (!propertyId) return;
+      const viewerId = currentUser?.id || 'anon';
+      setState((prev) => ({
+        ...prev,
+        properties: prev.properties.map((p) => {
+          if (p.id !== propertyId) return p;
+          const uniqueViewers = Array.isArray(p.uniqueViewers) ? p.uniqueViewers : [];
+          return {
+            ...p,
+            viewCount: (p.viewCount || 0) + 1,
+            uniqueViewers: uniqueViewers.includes(viewerId) ? uniqueViewers : [...uniqueViewers, viewerId],
+          };
+        }),
+      }));
+    },
+    [currentUser]
+  );
+
+  const platformFollowerCount = (Array.isArray(state.platformFollowers) ? state.platformFollowers.length : 0) + (state.follows?.length || 0);
+
   const value = {
     state,
     currentUser,
@@ -1294,6 +1491,14 @@ export function AppProvider({ children }) {
     addDiscoveredProperties,
     guestUnlockedPropertyId,
     unlockGuestContact,
+    hasUnlockedProperty,
+    verifyAndRecordUnlockPayment,
+    recordOwnerPayment,
+    verifyOwnerPayment,
+    isFollowingPlatform,
+    toggleFollowPlatform,
+    platformFollowerCount,
+    recordListingView,
     toast,
     showToast,
     authModalOpen,

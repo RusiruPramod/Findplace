@@ -63,3 +63,42 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Loading screen sky clouds & icon animations */
+@keyframes fpCloudDrift {
+  0% {
+    transform: translateX(-20vw);
+  }
+  100% {
+    transform: translateX(130vw);
+  }
+}
+
+@keyframes fpLensBob {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(-4px, -5px) rotate(-8deg);
+  }
+}
+
+.fp-cloud-1 {
+  animation: fpCloudDrift 22s linear infinite;
+}
+.fp-cloud-2 {
+  animation: fpCloudDrift 30s linear infinite;
+  animation-delay: -10s;
+}
+.fp-cloud-3 {
+  animation: fpCloudDrift 26s linear infinite;
+  animation-delay: -18s;
+}
+.fp-cloud-4 {
+  animation: fpCloudDrift 34s linear infinite;
+  animation-delay: -5s;
+}
+.fp-lens-bob {
+  animation: fpLensBob 1.9s ease-in-out infinite;
+}

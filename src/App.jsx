@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import Navbar from './components/common/Navbar';
 import Footer from './components/common/Footer';
 import Toast from './components/common/Toast';
+import LoadingScreen from './components/common/LoadingScreen';
+import VisitorIntentPopup from './components/common/VisitorIntentPopup';
 import AuthModal from './components/auth/AuthModal';
 import HomePage from './pages/HomePage';
 import ExplorePage from './pages/ExplorePage';
@@ -18,9 +20,12 @@ import OwnerDashboardPage from './pages/OwnerDashboardPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   return (
     <AppProvider>
       <BrowserRouter>
+        {showSplash && <LoadingScreen onComplete={() => setShowSplash(false)} />}
         <div className="flex min-h-screen flex-col bg-white text-slate-900">
           <Navbar />
           <main className="flex-1">
@@ -40,6 +45,7 @@ export default function App() {
             </Routes>
           </main>
           <Footer />
+          <VisitorIntentPopup />
           <AuthModal />
           <Toast />
         </div>

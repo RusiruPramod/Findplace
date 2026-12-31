@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   MapPin,
   ShieldCheck,
@@ -24,10 +24,21 @@ import PropertyCard from '../components/property/PropertyCard';
 import MapExplorer from '../components/property/MapExplorer';
 import LocationPromptModal from '../components/property/LocationPromptModal';
 import SriLankaLocationSelect from '../components/property/SriLankaLocationSelect';
+import UnlockDetailsModal from '../components/payment/UnlockDetailsModal';
 
 export default function HomePage() {
-  const { state, t, userLocation, aiProperties, addDiscoveredProperties, showToast } = useApp();
+  const navigate = useNavigate();
+  const {
+    state,
+    t,
+    userLocation,
+    aiProperties,
+    addDiscoveredProperties,
+    hasUnlockedProperty,
+    showToast,
+  } = useApp();
   const timerRef = useRef(null);
+  const [unlockTarget, setUnlockTarget] = useState(null);
 
   useEffect(() => {
     return () => {
@@ -65,12 +76,12 @@ export default function HomePage() {
       }))
       .filter((p) => {
         if (islandwide) return true;
-        const within12Km = p.distanceKm != null && p.distanceKm <= 12;
+        const withinNearbyRadius = p.distanceKm != null && p.distanceKm <= 25;
         const textMatch =
           labelToken &&
           labelToken !== 'selected map point' &&
           `${p.city} ${p.district} ${p.addressLabel} ${p.name}`.toLowerCase().includes(labelToken);
-        return within12Km || textMatch;
+        return withinNearbyRadius || textMatch;
       })
       .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
   }, [approvedProperties, hasSearched, mapCenter, genderFilter, activeLabel]);
@@ -302,7 +313,9 @@ export default function HomePage() {
                   {fetchedResults.length} boarding {fetchedResults.length === 1 ? 'place' : 'places'} near{' '}
                   <span className="text-brand-600">{activeLabel}</span>
                 </h3>
-                <p className="text-xs text-slate-500">Sorted by closest distance within 12 km of {activeLabel}.</p>
+                <p className="text-xs text-slate-500">
+                  Sorted by closest distance within 25 km of {activeLabel} (includes nearby towns).
+                </p>
               </div>
               <button type="button" onClick={resetSearch} className="btn-secondary py-1.5 px-3 text-xs">
                 Hide results
@@ -311,7 +324,7 @@ export default function HomePage() {
 
             {fetchedResults.length === 0 ? (
               <div className="card p-8 text-center">
-                <p className="text-sm font-bold text-slate-800">No listings within 12 km of {activeLabel} yet.</p>
+                <p className="text-sm font-bold text-slate-800">No listings within 25 km of {activeLabel} yet.</p>
                 <p className="mt-1 text-xs text-slate-500">Try another town or browse all Sri Lanka listings in Explore.</p>
                 <button
                   type="button"
@@ -323,12 +336,20 @@ export default function HomePage() {
               </div>
             ) : (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {fetchedResults.map((property) => (
+                {fetchedResults.map((property, index) => (
                   <PropertyCard
                     key={property.id}
                     property={property}
                     distanceKm={property.distanceKm}
+                    resultNumber={index + 1}
                     onSelect={(p) => setSelectedMapId(p.id)}
+                    onViewDetails={(p) => {
+                      if (hasUnlockedProperty(p.id)) {
+                        navigate(`/property/${p.slug}`);
+                      } else {
+                        setUnlockTarget(p);
+                      }
+                    }}
                   />
                 ))}
               </div>
@@ -430,6 +451,16 @@ export default function HomePage() {
         onClose={() => setLocationModalOpen(false)}
         mode="picker"
         onSelectLocation={(loc) => triggerMapSearch(loc, loc.label)}
+      />
+
+      <UnlockDetailsModal
+        open={Boolean(unlockTarget)}
+        onClose={() => setUnlockTarget(null)}
+        property={unlockTarget}
+        onUnlocked={(p) => {
+          setUnlockTarget(null);
+          navigate(`/property/${p.slug}`);
+        }}
       />
     </div>
   );

@@ -71,6 +71,11 @@ export const SRI_LANKA_TOWNS = [
   { name: 'Matara Town', district: 'Matara', lat: 5.9549, lng: 80.555 },
   { name: 'Wellamadama (Matara)', district: 'Matara', lat: 5.9381, lng: 80.5761 },
   { name: 'Weligama', district: 'Matara', lat: 5.9739, lng: 80.4294 },
+  { name: 'Ahangama', district: 'Galle', lat: 5.9719, lng: 80.3653 },
+  { name: 'Mirissa', district: 'Matara', lat: 5.9483, lng: 80.4716 },
+  { name: 'Koggala', district: 'Galle', lat: 5.9879, lng: 80.3292 },
+  { name: 'Habaraduwa', district: 'Galle', lat: 5.9955, lng: 80.3037 },
+  { name: 'Dickwella', district: 'Matara', lat: 5.9669, lng: 80.6928 },
   { name: 'Tangalle', district: 'Hambantota', lat: 6.024, lng: 80.7912 },
   { name: 'Hambantota Town', district: 'Hambantota', lat: 6.1241, lng: 81.1185 },
 

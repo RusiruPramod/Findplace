@@ -5,6 +5,7 @@ export const BRAND = {
   subtitle: 'Find, compare, review, and book trusted boarding places across Colombo and beyond.',
   supportEmail: 'hello@findplace.lk',
   supportPhone: '+94 11 234 5678',
+  supportWhatsapp: '94771234567',
   currency: 'LKR',
   currencyShort: 'Rs.',
   defaultDistrict: 'Colombo',
@@ -53,6 +54,8 @@ export const DEFAULT_SUBSCRIPTION_PLANS = [
 
 export const DEFAULT_PLATFORM_SETTINGS = {
   commissionPercent: 5,
+  detailUnlockFeeLkr: 20,
+  ownerListingFeeLkr: 500,
   registrationFeeLkr: 500,
   featuredAdPriceLkr: 750,
   holdExpiryHours: 24,
