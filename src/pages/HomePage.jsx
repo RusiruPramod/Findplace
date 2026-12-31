@@ -38,6 +38,8 @@ export default function HomePage() {
     addDiscoveredProperties,
     hasUnlockedProperty,
     platformFollowerCount,
+    currentUser,
+    openAuthModal,
     showToast,
   } = useApp();
 
@@ -362,18 +364,18 @@ export default function HomePage() {
                 type="button"
                 disabled={isLocating}
                 onClick={handleUseMyLocation}
-                className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold transition-all sm:text-sm ${
+                className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold transition-colors sm:text-sm ${
                   locationReadyLabel
-                    ? 'border-brand-600 bg-brand-50 text-brand-700 ring-2 ring-brand-600/20'
-                    : 'border-slate-900 bg-slate-950 text-white hover:bg-slate-800'
+                    ? 'border-brand-500 bg-brand-50 text-brand-700'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-brand-400 hover:bg-brand-50/60 hover:text-brand-700'
                 }`}
               >
                 {isLocating ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin text-brand-600" />
                 ) : locationReadyLabel ? (
                   <CheckCircle2 className="h-4 w-4 text-brand-600" />
                 ) : (
-                  <LocateFixed className="h-4 w-4" />
+                  <LocateFixed className="h-4 w-4 text-brand-600" />
                 )}
                 <span>{isLocating ? 'Detecting...' : locationReadyLabel ? 'Location Set' : 'Use My Location'}</span>
               </button>
@@ -462,13 +464,20 @@ export default function HomePage() {
               Private boarding names and owner contacts are protected. Click View Details to unlock.
             </p>
           </div>
-          <Link
-            to="/owner?new=1"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+          <button
+            type="button"
+            onClick={() => {
+              if (currentUser?.role === 'owner' || currentUser?.role === 'admin') {
+                navigate('/owner?new=1');
+              } else {
+                openAuthModal('register');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100"
           >
             <Building2 className="h-3.5 w-3.5" />
             Advertise Boarding
-          </Link>
+          </button>
         </div>
 
         {fetchedResults.length === 0 ? (
@@ -524,8 +533,8 @@ export default function HomePage() {
               },
             ].map((step) => (
               <div key={step.title} className="rounded-2xl border border-slate-200/80 bg-white p-5">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950 text-white">
-                  <step.icon className="h-5 w-5 text-brand-400" />
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                  <step.icon className="h-5 w-5" />
                 </div>
                 <h3 className="text-sm font-bold text-slate-950">{step.title}</h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">{step.desc}</p>

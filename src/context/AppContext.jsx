@@ -22,7 +22,7 @@ import { createPropertySlug, encodeGeohash, getBrowserLocation } from '../servic
 import { categorizeListing } from '../services/categorizer';
 
 const AppContext = createContext(null);
-const CURRENT_USER_KEY = 'findplace_current_user_v1';
+const CURRENT_USER_KEY = 'findplace_current_user_v2';
 const LANGUAGE_KEY = 'findplace_lang_v1';
 const AUTO_LOC_KEY = 'findplace_auto_loc_v1';
 const GUEST_CONTACT_KEY = 'findplace_guest_contact_v1';
@@ -31,9 +31,11 @@ export function AppProvider({ children }) {
   const [state, setState] = useState(() => loadLocalState());
   const [currentUserId, setCurrentUserId] = useState(() => {
     try {
-      return localStorage.getItem(CURRENT_USER_KEY) || 'user-customer-1';
+      const saved = localStorage.getItem(CURRENT_USER_KEY);
+      if (!saved || saved === 'user-customer-1') return null;
+      return saved;
     } catch {
-      return 'user-customer-1';
+      return null;
     }
   });
   const [language, setLanguageState] = useState(() => {
@@ -317,13 +319,14 @@ export function AppProvider({ children }) {
         setAuthModalOpen(false);
         return match;
       }
-      throw new Error('Account not found in demo mode. Use kavindi@findplace.lk, nimal@findplace.lk, or admin@findplace.lk.');
+      throw new Error('Invalid email or password.');
     },
     [state.users, showToast]
   );
 
   const register = useCallback(
     async ({ name, email, phone, password, role = 'customer', nic = '', address = '' }) => {
+      const safeRole = role === 'owner' ? 'owner' : 'customer';
       const createdAt = new Date().toISOString();
       if (isFirebaseConfigured && auth) {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
@@ -332,7 +335,7 @@ export function AppProvider({ children }) {
           name,
           email,
           phone,
-          role,
+          role: safeRole,
           nic,
           address,
           verified: true,
@@ -355,13 +358,13 @@ export function AppProvider({ children }) {
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
-        role,
+        role: safeRole,
         nic,
         address,
         verified: true,
         ownerVerified: false,
-        subscriptionPlan: role === 'owner' ? 'free' : undefined,
-        trustScore: role === 'owner' ? 80 : undefined,
+        subscriptionPlan: safeRole === 'owner' ? 'free' : undefined,
+        trustScore: safeRole === 'owner' ? 80 : undefined,
         createdAt,
       };
       setState((prev) => ({ ...prev, users: [...prev.users, newUser] }));
@@ -381,9 +384,7 @@ export function AppProvider({ children }) {
       setAuthModalOpen(false);
       return cred.user;
     }
-    setCurrentUserId('user-customer-1');
-    showToast('Signed in as Kavindi Perera (Demo Google Login)');
-    setAuthModalOpen(false);
+    throw new Error('Google sign-in requires Firebase Authentication to be configured.');
   }, [showToast]);
 
   const logout = useCallback(async () => {
