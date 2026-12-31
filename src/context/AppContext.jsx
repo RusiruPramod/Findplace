@@ -1279,7 +1279,20 @@ export function AppProvider({ children }) {
     [showToast]
   );
 
-  // --- FindPlace Detail Unlock & Payment Verification ---
+  // --- FindPlace ALL-LISTINGS Time-Limited Access Pass ---
+  const getActiveAccessPass = useCallback(() => {
+    if (!currentUser) return null;
+    const passes = Array.isArray(state.accessPasses) ? state.accessPasses : [];
+    const now = Date.now();
+    return (
+      passes.find((pass) => {
+        if (pass.userId !== currentUser.id || !pass.verified) return false;
+        if (pass.expiresAt && new Date(pass.expiresAt).getTime() <= now) return false;
+        return true;
+      }) || null
+    );
+  }, [currentUser, state.accessPasses]);
+
   const hasUnlockedProperty = useCallback(
     (propertyId) => {
       if (!propertyId) return false;
@@ -1287,19 +1300,36 @@ export function AppProvider({ children }) {
       if (currentUser.role === 'admin') return true;
       const prop = state.properties.find((p) => p.id === propertyId);
       if (prop && prop.ownerId === currentUser.id) return true;
+
+      // Check account-wide active Access Pass (one unlock grants access to ANY listing!)
+      const activePass = getActiveAccessPass();
+      if (activePass) {
+        const maxListings = Number(activePass.maxListings ?? state.settings?.unlockAccessMaxListings ?? 0);
+        const viewed = Array.isArray(activePass.viewedPropertyIds) ? activePass.viewedPropertyIds : [];
+        if (maxListings <= 0 || viewed.includes(propertyId) || viewed.length < maxListings) {
+          return true;
+        }
+      }
+
+      // Legacy per-listing unlock fallback
       const unlocks = Array.isArray(state.detailUnlocks) ? state.detailUnlocks : [];
       return unlocks.some((u) => u.userId === currentUser.id && u.propertyId === propertyId && u.verified);
     },
-    [currentUser, state.properties, state.detailUnlocks]
+    [currentUser, state.properties, state.detailUnlocks, state.settings, getActiveAccessPass]
   );
 
   const verifyAndRecordUnlockPayment = useCallback(
     async ({ propertyId, orderId, amountLkr, method = 'payhere', paymentId = '', status = 'success' }) => {
       const userId = currentUser?.id || 'guest';
-      const nowIso = new Date().toISOString();
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const durationHours = Number(state.settings?.unlockAccessDurationHours ?? 24);
+      const maxListings = Number(state.settings?.unlockAccessMaxListings ?? 0);
+      const expiresAt = durationHours > 0 ? new Date(nowMs + durationHours * 3600 * 1000).toISOString() : null;
+
       const paymentRecord = {
-        id: orderId || `pay-${Date.now()}`,
-        orderId: orderId || `pay-${Date.now()}`,
+        id: orderId || `pay-${nowMs}`,
+        orderId: orderId || `pay-${nowMs}`,
         paymentId: paymentId || '',
         userId,
         userName: currentUser?.name || 'User',
@@ -1310,27 +1340,52 @@ export function AppProvider({ children }) {
         amountLkr: Number(amountLkr ?? state.settings?.detailUnlockFeeLkr ?? 20),
         currency: 'LKR',
         status,
+        durationHours,
+        maxListings,
+        expiresAt,
         createdAt: nowIso,
         verifiedAt: status === 'success' ? nowIso : null,
       };
+
+      const passRecord = {
+        id: `pass_${userId}`,
+        userId,
+        orderId: paymentRecord.orderId,
+        amountLkr: paymentRecord.amountLkr,
+        durationHours,
+        maxListings,
+        viewedPropertyIds: propertyId ? [propertyId] : [],
+        verified: status === 'success',
+        unlockedAt: nowIso,
+        expiresAt,
+      };
+
       setState((prev) => {
         const payments = Array.isArray(prev.payments) ? prev.payments : [];
         const unlocks = Array.isArray(prev.detailUnlocks) ? prev.detailUnlocks : [];
+        const passes = Array.isArray(prev.accessPasses) ? prev.accessPasses : [];
         const nextUnlocks =
           status === 'success'
             ? [
                 ...unlocks.filter((u) => !(u.userId === userId && u.propertyId === propertyId)),
-                { id: `${userId}_${propertyId}`, userId, propertyId, orderId: paymentRecord.orderId, amountLkr: paymentRecord.amountLkr, verified: true, unlockedAt: nowIso },
+                { id: `${userId}_${propertyId}`, userId, propertyId, orderId: paymentRecord.orderId, amountLkr: paymentRecord.amountLkr, verified: true, unlockedAt: nowIso, expiresAt },
               ]
             : unlocks;
+        const nextPasses =
+          status === 'success'
+            ? [passRecord, ...passes.filter((p) => p.userId !== userId)]
+            : passes;
         return {
           ...prev,
           payments: [paymentRecord, ...payments],
           detailUnlocks: nextUnlocks,
+          accessPasses: nextPasses,
         };
       });
+
       await syncCollectionIfConfigured('payments', paymentRecord.id, paymentRecord);
       if (status === 'success') {
+        await syncCollectionIfConfigured('accessPasses', passRecord.id, passRecord);
         await syncCollectionIfConfigured('detailUnlocks', `${userId}_${propertyId}`, {
           userId,
           propertyId,
@@ -1338,8 +1393,13 @@ export function AppProvider({ children }) {
           amountLkr: paymentRecord.amountLkr,
           verified: true,
           unlockedAt: nowIso,
+          expiresAt,
         });
-        showToast('Payment verified! Full boarding details unlocked.');
+        showToast(
+          durationHours > 0
+            ? `Access Pass active! You can view all boarding details for ${durationHours} hour(s).`
+            : 'Access Pass active! Unlimited boarding details unlocked.'
+        );
       }
       return paymentRecord;
     },
@@ -1458,9 +1518,8 @@ export function AppProvider({ children }) {
     (propertyId) => {
       if (!propertyId) return;
       const viewerId = currentUser?.id || 'anon';
-      setState((prev) => ({
-        ...prev,
-        properties: prev.properties.map((p) => {
+      setState((prev) => {
+        const nextProperties = prev.properties.map((p) => {
           if (p.id !== propertyId) return p;
           const uniqueViewers = Array.isArray(p.uniqueViewers) ? p.uniqueViewers : [];
           return {
@@ -1468,8 +1527,19 @@ export function AppProvider({ children }) {
             viewCount: (p.viewCount || 0) + 1,
             uniqueViewers: uniqueViewers.includes(viewerId) ? uniqueViewers : [...uniqueViewers, viewerId],
           };
-        }),
-      }));
+        });
+        const nextPasses = (Array.isArray(prev.accessPasses) ? prev.accessPasses : []).map((pass) => {
+          if (pass.userId !== viewerId || !pass.verified) return pass;
+          const viewed = Array.isArray(pass.viewedPropertyIds) ? pass.viewedPropertyIds : [];
+          if (viewed.includes(propertyId)) return pass;
+          return { ...pass, viewedPropertyIds: [...viewed, propertyId] };
+        });
+        return {
+          ...prev,
+          properties: nextProperties,
+          accessPasses: nextPasses,
+        };
+      });
     },
     [currentUser]
   );

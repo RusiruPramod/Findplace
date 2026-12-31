@@ -28,6 +28,15 @@ export default function UnlockDetailsModal({ open, onClose, property, onUnlocked
   } = useApp();
 
   const unlockFeeLkr = Number(state.settings?.detailUnlockFeeLkr ?? 20);
+  const accessDurationHours = Number(state.settings?.unlockAccessDurationHours ?? 24);
+  const accessMaxListings = Number(state.settings?.unlockAccessMaxListings ?? 0);
+  const durationLabel =
+    accessDurationHours > 0
+      ? accessDurationHours % 24 === 0
+        ? `${accessDurationHours / 24} day(s)`
+        : `${accessDurationHours} hour(s)`
+      : 'unlimited time';
+  const limitLabel = accessMaxListings > 0 ? `up to ${accessMaxListings} listings` : 'ALL listings';
   const alreadyUnlocked = property ? hasUnlockedProperty(property.id) : false;
 
   const [step, setStep] = useState(1);
@@ -234,7 +243,7 @@ export default function UnlockDetailsModal({ open, onClose, property, onUnlocked
               <span className="text-xl font-black text-brand-700">{formatCurrency(unlockFeeLkr)}</span>
             </div>
             <p className="mt-1.5 text-[11px] text-brand-900/80">
-              One-time PayHere payment to view exact address, owner phone/WhatsApp, direct chat, and booking requests.
+              One-time PayHere payment unlocks <strong>{limitLabel}</strong> for <strong>{durationLabel}</strong> (exact address, owner phone/WhatsApp, direct chat, and bookings).
             </p>
           </div>
 

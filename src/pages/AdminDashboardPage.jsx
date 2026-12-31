@@ -42,6 +42,8 @@ export default function AdminDashboardPage() {
   const [tab, setTab] = useState('overview');
   const [commission, setCommission] = useState(state.settings.commissionPercent);
   const [detailUnlockFee, setDetailUnlockFee] = useState(state.settings.detailUnlockFeeLkr ?? 20);
+  const [unlockDurationHours, setUnlockDurationHours] = useState(state.settings.unlockAccessDurationHours ?? 24);
+  const [unlockMaxListings, setUnlockMaxListings] = useState(state.settings.unlockAccessMaxListings ?? 0);
   const [ownerListingFee, setOwnerListingFee] = useState(state.settings.ownerListingFeeLkr ?? 500);
   const [registrationFee, setRegistrationFee] = useState(state.settings.registrationFeeLkr || 0);
   const [featuredPrice, setFeaturedPrice] = useState(state.settings.featuredAdPriceLkr);
@@ -570,6 +572,38 @@ export default function AdminDashboardPage() {
                   Charged via PayHere when seekers unlock full boarding details. Updates automatically across the site.
                 </p>
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-600">
+                    Access Pass Duration (Hours)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={unlockDurationHours}
+                    onChange={(e) => setUnlockDurationHours(Number(e.target.value))}
+                    className="input-field"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    0 = Unlimited. e.g. 24 = 1 day, 168 = 7 days.
+                  </p>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-600">
+                    Max Listings per Pass
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={unlockMaxListings}
+                    onChange={(e) => setUnlockMaxListings(Number(e.target.value))}
+                    className="input-field"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    0 = Unlimited (user can view ANY result).
+                  </p>
+                </div>
+              </div>
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-600">
                   Owner Listing Fee (LKR)
@@ -650,6 +684,8 @@ export default function AdminDashboardPage() {
                   updatePlatformSettings({
                     commissionPercent: commission,
                     detailUnlockFeeLkr: detailUnlockFee,
+                    unlockAccessDurationHours: unlockDurationHours,
+                    unlockAccessMaxListings: unlockMaxListings,
                     ownerListingFeeLkr: ownerListingFee,
                     registrationFeeLkr: ownerListingFee,
                     featuredAdPriceLkr: featuredPrice,

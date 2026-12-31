@@ -308,6 +308,25 @@ exports.payHereNotify = onRequest({ cors: false }, async (req, res) => {
 
     if (status === 'success' && paymentData.propertyId) {
       if (paymentData.purpose === 'detail_unlock' && paymentData.userId) {
+        const settingsSnap = await db.collection('settings').doc('platform').get();
+        const settings = settingsSnap.exists ? settingsSnap.data() : {};
+        const durationHours = Number(settings.unlockAccessDurationHours ?? 24);
+        const maxListings = Number(settings.unlockAccessMaxListings ?? 0);
+        const expiresAt =
+          durationHours > 0 ? new Date(Date.now() + durationHours * 3600 * 1000).toISOString() : null;
+
+        await db.collection('accessPasses').doc(`pass_${paymentData.userId}`).set({
+          userId: paymentData.userId,
+          orderId: String(order_id),
+          amountLkr: Number(payhere_amount),
+          durationHours,
+          maxListings,
+          viewedPropertyIds: [paymentData.propertyId],
+          verified: true,
+          unlockedAt: FieldValue.serverTimestamp(),
+          expiresAt,
+        });
+
         const unlockId = `${paymentData.userId}_${paymentData.propertyId}`;
         await db.collection('detailUnlocks').doc(unlockId).set({
           userId: paymentData.userId,
@@ -315,6 +334,7 @@ exports.payHereNotify = onRequest({ cors: false }, async (req, res) => {
           orderId: String(order_id),
           amountLkr: Number(payhere_amount),
           verified: true,
+          expiresAt,
           unlockedAt: FieldValue.serverTimestamp(),
         });
       } else if (paymentData.purpose === 'owner_listing') {

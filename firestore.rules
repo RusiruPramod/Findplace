@@ -41,6 +41,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /accessPasses/{passId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Account-wide time-limited access passes are written only by backend PayHere webhook or Admin.
+      allow write: if isAdmin();
+    }
+
     match /boardingListings/{listingId} {
       allow read: if resource.data.approvalStatus == 'approved'
                   || isOwnerOf(resource.data.providerId)

@@ -1,46 +1,87 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Building2, X, MapPin } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
-const INTENT_KEY = 'findplace_visitor_intent_v2';
+const INTENT_KEY = 'findplace_visitor_intent_v3';
 
+/**
+ * Smart Visitor Intent Popup state machine:
+ * - Shows ~2.5s after landing screen finishes for unauthenticated visitors who haven't answered yet.
+ * - If user SELECTS an option ("answered"): persists permanently -> NEVER shows again (even after searching).
+ * - If user DISMISSES/MISSES ("missed"): lets them browse freely -> re-prompts ONCE after they perform a search.
+ * - Never shows if the user is already signed in.
+ */
 export default function VisitorIntentPopup() {
   const navigate = useNavigate();
   const { currentUser, openAuthModal } = useApp();
   const [open, setOpen] = useState(false);
+  const rePromptedAfterSearchRef = useRef(false);
 
-  useEffect(() => {
+  const readState = () => {
     try {
-      if (localStorage.getItem(INTENT_KEY)) return;
+      return localStorage.getItem(INTENT_KEY) || '';
     } catch {
-      return;
+      return '';
     }
+  };
 
-    const timer = setTimeout(() => {
-      try {
-        if (!localStorage.getItem(INTENT_KEY)) {
-          setOpen(true);
-        }
-      } catch {
-        // Ignore storage errors
-      }
-    }, 3000);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  const dismiss = (value = 'dismissed') => {
+  const writeState = (value) => {
     try {
       localStorage.setItem(INTENT_KEY, value);
     } catch {
-      // Ignore
+      // Ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    if (currentUser) {
+      setOpen(false);
+      return;
+    }
+
+    const currentStatus = readState();
+    if (currentStatus.startsWith('answered:')) return;
+
+    // Initial interrupt after loading (~2.5 seconds)
+    const timer = setTimeout(() => {
+      if (!currentUser && !readState().startsWith('answered:')) {
+        setOpen(true);
+      }
+    }, 2500);
+
+    // If user missed/dismissed the initial popup, re-prompt once after they search
+    const handleSearchPerformed = () => {
+      if (currentUser) return;
+      const status = readState();
+      if (status.startsWith('answered:')) return;
+      if (status === 'missed' && !rePromptedAfterSearchRef.current) {
+        rePromptedAfterSearchRef.current = true;
+        setTimeout(() => {
+          if (!currentUser && !readState().startsWith('answered:')) {
+            setOpen(true);
+          }
+        }, 1200);
+      }
+    };
+
+    window.addEventListener('findplace:search-performed', handleSearchPerformed);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('findplace:search-performed', handleSearchPerformed);
+    };
+  }, [currentUser]);
+
+  const handleDismiss = () => {
+    if (!readState().startsWith('answered:')) {
+      writeState('missed');
     }
     setOpen(false);
   };
 
   const handleSeeker = () => {
-    dismiss('seeker');
+    writeState('answered:seeker');
+    setOpen(false);
     navigate('/');
     setTimeout(() => {
       const searchEl = document.getElementById('findplace-home-search');
@@ -52,7 +93,8 @@ export default function VisitorIntentPopup() {
   };
 
   const handleOwner = () => {
-    dismiss('owner');
+    writeState('answered:owner');
+    setOpen(false);
     if (currentUser?.role === 'owner' || currentUser?.role === 'admin') {
       navigate('/owner?new=1');
     } else {
@@ -60,7 +102,7 @@ export default function VisitorIntentPopup() {
     }
   };
 
-  if (!open) return null;
+  if (!open || currentUser) return null;
 
   return (
     <div
@@ -68,11 +110,15 @@ export default function VisitorIntentPopup() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="visitor-intent-title"
+      onClick={handleDismiss}
     >
-      <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+      <div
+        className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
-          onClick={() => dismiss('dismissed')}
+          onClick={handleDismiss}
           aria-label="Close popup"
           className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
         >
@@ -117,7 +163,7 @@ export default function VisitorIntentPopup() {
 
         <button
           type="button"
-          onClick={() => dismiss('dismissed')}
+          onClick={handleDismiss}
           className="mt-4 w-full text-center text-xs font-medium text-slate-400 hover:text-slate-600"
         >
           Close

@@ -165,6 +165,7 @@ export default function HomePage() {
     setSelectedMapId(null);
     setIsSearching(true);
     setAiStatus('');
+    window.dispatchEvent(new CustomEvent('findplace:search-performed', { detail: { label } }));
 
     if (isGeminiConfigured) {
       setAiStatus(`Searching nearby boardings around ${label}...`);

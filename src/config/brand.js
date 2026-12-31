@@ -55,6 +55,8 @@ export const DEFAULT_SUBSCRIPTION_PLANS = [
 export const DEFAULT_PLATFORM_SETTINGS = {
   commissionPercent: 5,
   detailUnlockFeeLkr: 20,
+  unlockAccessDurationHours: 24,
+  unlockAccessMaxListings: 0,
   ownerListingFeeLkr: 500,
   registrationFeeLkr: 500,
   featuredAdPriceLkr: 750,
