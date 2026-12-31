@@ -115,11 +115,11 @@ export default function AdminDashboardPage() {
       <div className="mx-auto max-w-4xl px-4 py-16">
         <EmptyState
           icon={Shield}
-          title="Administrator Console"
-          description="Switch to the demo Admin account to review property approvals, owner verification, revenue analytics, and settings."
+          title="Administrator Access Required"
+          description="This section is restricted to authorized administrators."
           action={
-            <button onClick={() => switchDemoRole('admin')} className="btn-primary">
-              Switch to Demo Admin
+            <button onClick={() => openAuthModal('login')} className="btn-primary">
+              Sign In
             </button>
           }
         />

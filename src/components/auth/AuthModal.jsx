@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, User, Phone, Building2, ShieldCheck } from 'lucide-react';
 import Modal from '../common/Modal';
 import { useApp } from '../../context/AppContext';
-import { isFirebaseConfigured } from '../../config/firebase';
 import { BRAND } from '../../config/brand';
 
 export default function AuthModal() {
+  const navigate = useNavigate();
   const { authModalOpen, authModalTab, closeAuthModal, login, register, loginWithGoogle } = useApp();
   const [tab, setTab] = useState(authModalTab);
   const [role, setRole] = useState('customer');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('kavindi@findplace.lk');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('+94 77 ');
-  const [password, setPassword] = useState('password123');
+  const [password, setPassword] = useState('');
   const [nic, setNic] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,16 +23,24 @@ export default function AuthModal() {
     setError('');
   }, [authModalTab, authModalOpen]);
 
+  const redirectByRole = (userRole) => {
+    if (userRole === 'admin') navigate('/admin');
+    else if (userRole === 'owner') navigate('/owner');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
       if (tab === 'login') {
-        await login({ email, password });
+        const user = await login({ email, password });
+        if (user?.role) redirectByRole(user.role);
       } else {
         if (!name.trim()) throw new Error('Please enter your full name.');
-        await register({ name, email, phone, password, role, nic });
+        const safeRole = role === 'owner' ? 'owner' : 'customer';
+        const user = await register({ name, email, phone, password, role: safeRole, nic });
+        if (user?.role) redirectByRole(user.role);
       }
     } catch (err) {
       setError(err.message || 'Authentication failed');
@@ -65,28 +74,6 @@ export default function AuthModal() {
           </button>
         ))}
       </div>
-
-      {!isFirebaseConfigured && tab === 'login' && (
-        <div className="mb-4 rounded-xl border border-brand-100 bg-brand-50/70 p-3 text-xs text-brand-800">
-          <p className="font-semibold">Quick Demo Accounts:</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {[
-              { label: 'Customer', email: 'kavindi@findplace.lk' },
-              { label: 'Owner', email: 'nimal@findplace.lk' },
-              { label: 'Admin', email: 'admin@findplace.lk' },
-            ].map((demo) => (
-              <button
-                key={demo.email}
-                type="button"
-                onClick={() => setEmail(demo.email)}
-                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
-              >
-                {demo.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {tab === 'register' && (

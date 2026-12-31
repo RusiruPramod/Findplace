@@ -7,6 +7,7 @@ import Toast from './components/common/Toast';
 import LoadingScreen from './components/common/LoadingScreen';
 import VisitorIntentPopup from './components/common/VisitorIntentPopup';
 import AuthModal from './components/auth/AuthModal';
+import ProtectedRoute from './components/auth/ProtectedRoute';
 import HomePage from './pages/HomePage';
 import ExplorePage from './pages/ExplorePage';
 import MapPage from './pages/MapPage';
@@ -39,8 +40,22 @@ export default function App() {
               <Route path="/bookings" element={<BookingsPage />} />
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/owner" element={<OwnerDashboardPage />} />
-              <Route path="/admin" element={<AdminDashboardPage />} />
+              <Route
+                path="/owner"
+                element={
+                  <ProtectedRoute allowedRoles={['owner', 'admin']}>
+                    <OwnerDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="*" element={<HomePage />} />
             </Routes>
           </main>

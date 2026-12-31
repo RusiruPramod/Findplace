@@ -18,10 +18,27 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isOwnerOf(userId) || isAdmin();
+      allow read: if isOwnerOf(userId) || isAdmin();
+      // Public registration can ONLY create 'customer' or 'owner' accounts (never 'admin').
+      allow create: if isSignedIn()
+                    && request.auth.uid == userId
+                    && request.resource.data.role in ['customer', 'owner'];
+      // Prevent self-escalation of role field on update.
+      allow update: if isAdmin()
+                    || (isOwnerOf(userId) && request.resource.data.role == resource.data.role);
       allow delete: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /detailUnlocks/{unlockId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Verified detail unlocks are written by backend PayHere webhook (Admin SDK) or Admin.
+      allow write: if isAdmin();
     }
 
     match /boardingListings/{listingId} {

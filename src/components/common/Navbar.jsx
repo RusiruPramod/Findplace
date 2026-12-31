@@ -286,51 +286,27 @@ export default function Navbar() {
                         <User className="h-4 w-4 text-slate-400" />
                         {t.nav.profile}
                       </Link>
-                      <Link
-                        to="/owner"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        <Building2 className="h-4 w-4 text-slate-400" />
-                        {t.nav.owner}
-                      </Link>
-                      <Link
-                        to="/admin"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        <Shield className="h-4 w-4 text-slate-400" />
-                        {t.nav.admin}
-                      </Link>
+                      {currentUser.role === 'owner' && (
+                        <Link
+                          to="/owner"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Building2 className="h-4 w-4 text-slate-400" />
+                          {t.nav.owner}
+                        </Link>
+                      )}
+                      {currentUser.role === 'admin' && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Shield className="h-4 w-4 text-slate-400" />
+                          {t.nav.admin}
+                        </Link>
+                      )}
                     </div>
-
-                    {!isFirebaseConfigured && (
-                      <div className="border-t border-slate-100 px-2 py-2">
-                        <p className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                          Demo Role Switch
-                        </p>
-                        <div className="grid grid-cols-3 gap-1">
-                          {['customer', 'owner', 'admin'].map((role) => (
-                            <button
-                              key={role}
-                              onClick={() => {
-                                switchDemoRole(role);
-                                setMenuOpen(false);
-                                if (role === 'owner') navigate('/owner');
-                                if (role === 'admin') navigate('/admin');
-                              }}
-                              className={`rounded-lg py-1.5 text-[11px] font-semibold capitalize ${
-                                currentUser.role === role
-                                  ? 'bg-brand-600 text-white'
-                                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                              }`}
-                            >
-                              {role}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
 
                     <button
                       onClick={() => {
